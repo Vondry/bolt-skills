@@ -94,6 +94,12 @@ fi
 if [ ! -d "$THEME_DIR/pages" ]; then
     TIER_ERRORS+=("Missing pages/ folder (page orchestrators)")
 fi
+# Generic fallbacks at the theme root: Bolt renders listing.twig for every listing and taxonomy page
+# without its own listing_template, and record.twig for every record without a record_template.
+# Missing, such a URL (/tag/…, a new ContentType) answers 500 instead of a page.
+for fallback in listing.twig record.twig; do
+    [ -f "$THEME_DIR/$fallback" ] || TIER_ERRORS+=("Missing $fallback at the theme root (generic fallback: copy examples/$fallback)")
+done
 MASTER="$THEME_DIR/partials/_master.twig"
 if [ ! -f "$MASTER" ]; then
     TIER_ERRORS+=("Missing partials/_master.twig layout shell (the layout every page extends)")
