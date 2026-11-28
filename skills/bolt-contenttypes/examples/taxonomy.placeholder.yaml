@@ -1,0 +1,8 @@
+# config/bolt/taxonomy.yaml — no ContentType of this site uses a taxonomy.
+#
+# Placeholder only, so that Bolt does not break: with no taxonomy in this file, Bolt 6.1 cannot
+# build its taxonomy route and every page answers 500 ("Routing requirement for "taxonomyslug"
+# cannot be empty"). No ContentType lists it, so editors never see it. Replace it with the site's
+# first real taxonomy (bolt-contenttypes rule 12).
+placeholder:
+  slug: placeholder
