@@ -413,6 +413,7 @@ The partials owned by other skills are included with `ignore missing`, so the sh
 
 ### G. Generic Fallbacks & Homepage Placeholder
 - `record.twig` and `listing.twig` render any ContentType that has no dedicated template (title, image, excerpt; listing cards with `pager()`). They extend `partials/_master.twig` and must stay generic.
+- **Both are required**, also on a site where every ContentType has its own templates: Bolt renders `listing.twig` for every taxonomy page (`/<singular_slug>/<term>`, its sample `tags` / `categories` included until they are removed — `bolt-contenttypes` rule 12) and for a listing without `listing_template`, and `record.twig` for a record without `record_template`. Without them such a URL answers 500. Neither prints a value from the URL: the heading is the ContentType's name, never the taxonomy term. `verify.sh` step 3 fails when either is missing.
 - `index.twig` extends `pages/homepage/homepage.twig`. This skill writes a **placeholder** homepage marked `{# bolt-theme-init:placeholder #}`; `bolt-theme-templates`' scaffold replaces every file that still carries the marker with its real page.
 
 ### H. Translation Units
@@ -512,7 +513,7 @@ Run the automated verification test from the project root:
 The script verifies:
 1. `config/bolt/config.yaml` points to the active theme.
 2. `public/theme/<theme-name>/` exists.
-3. Directory hierarchy (`components/`, `containers/`, `pages/`) and the layout shell `partials/_master.twig` defining the `seo`, `head` and `main` blocks; a legacy `layouts/` folder is reported.
+3. Directory hierarchy (`components/`, `containers/`, `pages/`), the generic fallbacks `listing.twig` and `record.twig` at the theme root, and the layout shell `partials/_master.twig` defining the `seo`, `head` and `main` blocks; a legacy `layouts/` folder is reported.
 4. **Purity Enforcement:** Zero `setcontent` calls inside `components/`.
 5. **Template bindings:** every `record_template` / `listing_template` configured in `contenttypes.yaml` exists in the theme (e.g. `product.twig` and `product.record.twig` for products); viewless ContentTypes and singleton listings are skipped.
 6. Tooling files (`package.json`, `theme.yaml`, `css/tailwind/index.css`) exist with required npm scripts.

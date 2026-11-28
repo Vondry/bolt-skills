@@ -382,6 +382,15 @@ php …/admin-icons.php generate --version=<version> <version>/metadata/icons.ym
 
 ---
 
+### 12. `taxonomy.yaml` Lists Only the Taxonomies a ContentType Uses
+
+> Remove every taxonomy from `config/bolt/taxonomy.yaml` that no ContentType lists in `taxonomy:` — Bolt's samples `tags`, `groups` and `categories` included. **Never leave the file empty.**
+
+* **Why:** Bolt routes `/{singular_slug}/{term}` (and `/{_locale}/…`) for every taxonomy in the file and answers 200 with an empty listing for any term. With the samples left in, `/tag/anything` and `/category/anything` are pages of the site that no content belongs to. A removed taxonomy has no route: its URLs answer 404.
+* **Never empty:** with no taxonomy at all, Bolt 6.1 builds an empty route requirement and **every** request fails (`Routing requirement for "taxonomyslug" cannot be empty`). A site whose ContentTypes use no taxonomy keeps Bolt's samples for now; `verify.sh` reports them and fails on an empty file.
+* **Terms of a used taxonomy** still answer 200 for any term, also one no record has (an empty listing) — Bolt's own behaviour. The page renders the theme's `listing.twig` (`bolt-theme-init`), which never prints the term from the URL.
+* **Records already tagged** with a removed taxonomy keep their rows in the database; nothing renders them once no ContentType lists the taxonomy.
+
 ## Before Entering Content: Bolt Configuration Notices Must Be Clean
 
 Every notice in the **Bolt Configuration Notices** box of the admin dashboard is a configuration problem that content entered now would inherit (records saved under a wrong slug, values in a field Twig cannot read). Run the same checks from the command line and resolve **every** warning before the first record is created, and again after every change to `contenttypes.yaml`:
@@ -419,6 +428,7 @@ The rules are checked by `scripts/check-contenttypes.php` on the parsed YAML (me
 11. **Bolt Configuration Notices:** Runs `bolt-build/scripts/config-notices.php` — the dashboard widget's checks — and fails on any warning or danger notice.
 12. **English Identifiers:** Fails on ContentType keys, field names and select values containing non-ASCII characters (rule 10).
 13. **Admin Icons:** `scripts/admin-icons.php check` reads the Font Awesome version and icon classes from Bolt's admin CSS (`public/assets/*.css`). It fails on an `icon_one` / `icon_many` that is not `fa:<name>`, that has no class (Font Awesome 6 / 7 names, typos), or that has no solid glyph (brand icons), and names the 5.15.4 replacement. It warns on a ContentType without icons, or when no list exists for the bundled version (rule 11).
+14. **Taxonomies:** lists every taxonomy with the ContentTypes that use it, warns about taxonomies no ContentType uses (remove them — rule 12; when none is used, the warning says why the samples stay), and fails when `taxonomy.yaml` defines none (Bolt's routing then fails on every request).
 
 ---
 
