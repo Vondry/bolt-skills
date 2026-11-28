@@ -2,7 +2,7 @@
 
 All notable changes to `tomvondracek/bolt-skills`. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 1.22.0 — 2026-11-28
 
 The remaining findings of the security review: escaped translation parameters, embeds limited to `https://`, a fragment cache that never stores what editors see, one place for secrets, and an audit that knows it runs the project's code.
 
