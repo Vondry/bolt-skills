@@ -16,11 +16,13 @@
     with: { limit: 10 }
 }) }}
 
-{# 2. Paged listing: the page number is part of the output, so it goes into `vary`. #}
+{# 2. Paged listing: the page number is part of the output, so it goes into `vary` — the pager's
+      currentPage, which Bolt's listing has validated (a page beyond the last one is an error page),
+      never app.request.query.getInt('page'): any ?page=N would add a cache entry. #}
 {{ include('partials/_cached.twig', {
     key: 'articles.listing;v1',
     tags: ['articles'],
-    vary: 'p' ~ app.request.query.getInt('page', 1),
+    vary: 'p' ~ records.currentPage,
     template: 'pages/articles/components/article-grid.twig',
     with: { records: records }
 }) }}
@@ -44,4 +46,5 @@
 }) }}
 
 {# Never wrap: forms and anything with csrf_token(), app.user, app.session, app.flashes, the
-   header / menus (their active state depends on the current URL), the seo block. #}
+   header / menus (their active state depends on the current URL), the seo block.
+   Logged-in editors always get the live rendering (partials/_cached.twig). #}

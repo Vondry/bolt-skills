@@ -44,7 +44,7 @@ $local = $read((string) preg_replace('/\.yaml$/', '_local.yaml', $configFile));
 if (($config['enabled'] ?? true) === false) {
     echo "FAIL|enabled: false in $configFile — nothing is protected\n";
 } elseif (($local['enabled'] ?? true) === false) {
-    echo "WARN|enabled: false in the _local.yaml override — fine on a development machine, never upload it\n";
+    echo "WARN|enabled: false in the _local.yaml override — fine on a development machine, never upload it (bolt-security-hardening Step 7): in production it switches ALTCHA off\n";
 }
 
 // Bolt's own forms: the login and both reset forms (section 5.3).
@@ -100,8 +100,8 @@ if ($problems !== []) {
     echo 'OK|the theme\'s sign-in templates render the widget (' . implode(', ', array_keys($templates)) . ")\n";
 }
 
-// The signing key: ALTCHA_HMAC_KEY, else derived from APP_SECRET. Secrets live in the server's
-// .env.local (bolt-security-hardening Step 1), so .env can only hint at it.
+// The signing key: ALTCHA_HMAC_KEY, else derived from APP_SECRET. Both belong in the committed .env
+// (bolt-security-hardening Step 1); a .env.local is local development only and never uploaded.
 $env = is_file('.env') ? (string) file_get_contents('.env') : '';
 $value = static fn (string $name): ?string => preg_match_all('/^\s*' . $name . '=(.*)$/m', $env, $m) ? trim(trim((string) end($m[1])), "'\"") : null;
 $hmac = $value('ALTCHA_HMAC_KEY');
@@ -111,5 +111,5 @@ if ($hmac !== null && $hmac !== '' && strlen($hmac) >= 32) {
 } elseif ($secret !== null && $secret !== '!ChangeMe!' && strlen($secret) >= 32) {
     echo "OK|the signing key is derived from APP_SECRET (32+ characters in .env)\n";
 } else {
-    echo "WARN|.env has no strong APP_SECRET or ALTCHA_HMAC_KEY — the server's .env.local must set one (32+ characters), or the protection switches off (section 5.2)\n";
+    echo "WARN|.env has no strong APP_SECRET or ALTCHA_HMAC_KEY — set APP_SECRET (32+ characters) in .env (bolt-security-hardening Step 1), or the protection switches off (section 5.2)\n";
 }

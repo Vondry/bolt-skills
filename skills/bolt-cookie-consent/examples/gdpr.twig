@@ -64,7 +64,7 @@
             <header>
                 <h1 class="font-display text-section font-semibold text-ink">{{ __('privacy.title') }}</h1>
                 <p class="mt-2 text-sm text-ink-3">
-                    {{ __('privacy.effective', { '%date%': privacy_ui.date(privacy.effective_date|default('')), '%version%': privacy.config_version|default(1) }) }}
+                    {{ __('privacy.effective', { '%date%': privacy_ui.date(privacy.effective_date|default('')), '%version%': privacy.config_version|default(1)|e }) }}
                 </p>
             </header>
 
@@ -134,7 +134,7 @@
                 {% for section in sections %}
                     {% set rows = purposes|filter(purpose => purpose.section|default('website') == section.id) %}
                     {% if rows|length > 0 %}
-                        {% if section.title %}<h3 class="mt-6 font-semibold">{{ __('privacy.purposes.of_controller', { '%controller%': section.title }) }}</h3>{% endif %}
+                        {% if section.title %}<h3 class="mt-6 font-semibold">{{ __('privacy.purposes.of_controller', { '%controller%': section.title|e }) }}</h3>{% endif %}
                         <div class="mt-4 overflow-x-auto">
                             <table class="w-full min-w-176 border-collapse text-sm">
                                 <thead>
@@ -159,7 +159,7 @@
                                             <td class="{{ cell }}">
                                                 {{ __('privacy.basis.' ~ purpose.legal_basis) }}
                                                 {% if purpose.legitimate_interest|default(null) %}
-                                                    <span class="mt-1 block text-ink-2">{{ __('privacy.basis.interest', { '%interest%': purpose.legitimate_interest[locale] ?? purpose.legitimate_interest.cs ?? purpose.legitimate_interest }) }}</span>
+                                                    <span class="mt-1 block text-ink-2">{{ __('privacy.basis.interest', { '%interest%': (purpose.legitimate_interest[locale] ?? purpose.legitimate_interest.cs ?? purpose.legitimate_interest)|e }) }}</span>
                                                 {% endif %}
                                             </td>
                                             <td class="{{ cell }}">{{ privacy_ui.t(purpose.retention) }}</td>
@@ -250,7 +250,7 @@
                 <h2 id="cookies-title" class="{{ h2 }}">{{ __('privacy.cookies.title') }}</h2>
                 <p class="mt-2">{{ __(consent_categories is not empty ? 'privacy.cookies.intro' : (cookies is empty ? 'privacy.cookies.none' : 'privacy.cookies.intro_necessary_only')) }}</p>
                 {% if google %}
-                    <p class="mt-2">{{ __('privacy.cookies.consent_mode_basic', { '%tools%': google_tools|join(', ') }) }}</p>
+                    <p class="mt-2">{{ __('privacy.cookies.consent_mode_basic', { '%tools%': google_tools|join(', ')|e }) }}</p>
                 {% endif %}
 
                 {% for category in ['necessary']|merge(consent_categories) %}
@@ -295,7 +295,7 @@
                 <ul class="mt-3 space-y-1 text-sm">
                     {% for entry in privacy.changelog|default([]) %}
                         <li>
-                            <span class="font-semibold">{{ __('privacy.changelog.version', { '%version%': entry.version }) }}</span>
+                            <span class="font-semibold">{{ __('privacy.changelog.version', { '%version%': entry.version|e }) }}</span>
                             ({{ privacy_ui.date(entry.date) }}) — {{ privacy_ui.t(entry.change) }}
                         </li>
                     {% endfor %}

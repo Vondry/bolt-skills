@@ -295,7 +295,7 @@ console: no Content-Security-Policy or Trusted Types violation may appear. Run `
 ## Pitfalls
 
 - **„Zapomenuté heslo“ is missing on the login.** `MAILER_DSN` can't send (Step 4): set the real
-  SMTP server (`smtp://user:password@smtp.example.cz:587`) in `.env` or the server's `.env.local`,
+  SMTP server (`smtp://user:password@smtp.example.cz:587`) in the committed `.env` (`bolt-security-hardening` Step 1),
   or `sendmail://default` where the host's MTA delivers mail, then delete `var/cache/prod/`.
   `verify.sh` warns while `.env` holds the placeholder, and its live check against a production
   URL reports a hidden reset. Send yourself a reset e-mail once to be sure the mailer works.

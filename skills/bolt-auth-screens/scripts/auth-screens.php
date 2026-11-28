@@ -605,7 +605,7 @@ function checkSecurity(string $root, string $themeDir, string $examples, array $
             $subscriber::canSendMail($dsn) ? 'PASS' : 'WARN',
             $subscriber::canSendMail($dsn)
                 ? "MAILER_DSN in .env can send ($scheme): the login offers the password reset"
-                : "MAILER_DSN in .env cannot send ($scheme): the login hides the password reset unless the server's .env.local sets a real mailer (smtp://user:pass@host, or sendmail://default)"
+                : "MAILER_DSN in .env cannot send ($scheme): the login hides the password reset until .env sets a real mailer (smtp://user:pass@host, or sendmail://default; bolt-security-hardening Step 1)"
         );
     }
 

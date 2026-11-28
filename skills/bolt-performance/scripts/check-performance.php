@@ -167,6 +167,12 @@ if ($themeDir === '' || ! is_dir($themeDir)) {
             if (! str_contains($source, 'app.request.method')) {
                 out('WARN', "{$file}:{$line}: {% cache %} also caches Bolt's preview (POST) — render through partials/_cached.twig (examples/_cached.twig)");
             }
+            if (! preg_match('/app\.user\s+is\s+(null|empty|not\s+defined)|not\s+app\.user\b/', $source)) {
+                out('WARN', "{$file}:{$line}: {% cache %} also caches what a logged-in editor sees (a draft, an edit pencil) and serves it to visitors — render live when app.user is set (examples/_cached.twig)");
+            }
+            if (preg_match('/app\.request\.(query|get\(|attributes)/', $head) && ! str_contains($head, 'min(')) {
+                out('WARN', "{$file}:{$line}: the cache key takes a raw request value — every ?page=N is another cache entry; use records.currentPage or clamp with min() (Step 4)");
+            }
         }
     }
 
@@ -178,6 +184,9 @@ if ($themeDir === '' || ! is_dir($themeDir)) {
             continue;
         }
         foreach ($calls as $call) {
+            if (preg_match('/\bvary\s*:\s*([^\n]*)/', $call[1][0], $vary) && preg_match('/app\.request\.(query|get\(|attributes)/', $vary[1]) && ! str_contains($vary[1], 'min(')) {
+                out('WARN', "{$file}:" . lineOf($source, $call[0][1]) . ": vary takes a raw request value — every ?page=N is another cache entry (Bolt's setcontent clamps the page, so the copies are identical); use records.currentPage or clamp with min() (Step 4)");
+            }
             $found = uncacheableIn($themeDir, $call[1][0], $file);
             if ($found !== null) {
                 out('FAIL', "{$file}:" . lineOf($source, $call[0][1]) . ": cached container renders {$found} — user- or request-specific output must not be cached");

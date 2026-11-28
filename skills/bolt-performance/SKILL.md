@@ -70,8 +70,9 @@ this override fragments are refreshed only by their TTL.
 ## Step 3: The Reusable Partial
 
 Copy [`examples/_cached.twig`](examples/_cached.twig) to `public/theme/<theme>/partials/_cached.twig`.
-It renders a container through `{% cache %}` on GET (and HEAD) requests and live on everything else — Bolt's
-preview is `POST /preview/{id}`, and forms post back:
+It renders a container through `{% cache %}` on GET (and HEAD) requests of visitors who are not logged
+in, and live on everything else — Bolt's preview is `POST /preview/{id}`, forms post back, and a
+logged-in editor may see what visitors must not (a draft, an edit pencil inside the container):
 
 ```twig
 {# pages/homepage/homepage.twig — page orchestrator #}
@@ -102,8 +103,12 @@ content — are in [`examples/fragment-cache.twig`](examples/fragment-cache.twig
   invalidates when that record is saved. A ContentType missing from `tags` shows its edits only
   after the TTL.
 * **`key`** — unique per fragment; the partial adds the locale. Fragments that print absolute URLs (`url()`, `absolute_url()`, `record|link(true)`) also depend on the host: cache them only on a site that answers on one host (the other one redirects, `bolt-htaccess`), or print relative paths inside the fragment. Add everything else the output
-  depends on through `vary` (`'p' ~ app.request.query.getInt('page', 1)` for paged listings). No
-  `{}()/\@:` characters — never a raw URL path.
+  depends on through `vary` — bounded values only: `'p' ~ records.currentPage` for a paged listing
+  (the pager Bolt's listing has validated), never a raw query value such as
+  `app.request.query.getInt('page')`. Bolt's `setcontent` clamps a page beyond the last one, so
+  `?page=2`, `?page=99999`, … would each store another copy — anyone could fill the disk with
+  them. A container that pages with `setcontent` itself is left uncached, or its `vary` is clamped
+  with `min()` to the known page count. No `{}()/\@:` characters — never a raw URL path.
 * **`ttl`** — the safety net (default 3600 s). Timed publishing and depublishing change records
   through plain SQL without a save event; the passing of time (upcoming events) does not fire one
   either — use a short `ttl` or put the date into the key.
@@ -132,7 +137,7 @@ Passes without further checks when the theme has no `{% cache %}`. Otherwise:
 | `twig/cache-extra` installed | missing — templates with `{% cache %}` do not compile |
 | `twig.runtime.cache` overridden to `@cache.app.taggable` | missing — fragments ignore content saves |
 | contents of every `{% cache %}` block, and the `template:` of every `partials/_cached.twig` call, following literal includes to any depth | a form, `csrf_token`, `app.user`, `app.session`, `app.flashes`, `is_granted` or an edit pencil (`edit_link`, `macros.edit()`) inside |
-| `tags()` present, GET-only rendering, literal tags are ContentType slugs | — (warnings) |
+| `tags()` present, GET-only rendering, live rendering for logged-in users (`app.user is null`), no raw request value (`app.request.query…`) in `vary` or the key, literal tags are ContentType slugs | — (warnings) |
 
 ## Common Pitfalls
 

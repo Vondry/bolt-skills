@@ -24,8 +24,8 @@
     {% set names = privacy.controllers|default([])|filter(controller => controller.id in controller_ids)|map(controller => controller.name)|join(', ') %}
     <p class="text-xs leading-relaxed text-ink-3">
         {{ __('privacy.form_note', {
-            '%controller%': controller_text|default(names),
-            '%purpose%': purpose_data.title[locale] ?? purpose_data.title.cs ?? purpose_data.title,
+            '%controller%': controller_text|default(names)|e,
+            '%purpose%': (purpose_data.title[locale] ?? purpose_data.title.cs ?? purpose_data.title)|e,
         }) }}
         <a href="{{ locale_link('/zasady-ochrany-osobnich-udaju#ucely') }}" class="underline underline-offset-2 hover:text-ink">{{ __('privacy.form_note_link') }}</a>
     </p>

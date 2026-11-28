@@ -34,10 +34,10 @@
 
     {# ID-04 — registration entry by operator #}
     {% if legal.operator|default('trade') == 'company' %}
-        <p>{{ __('legal.registry.company', { '%court%': registry.court|default(''), '%section%': registry.section|default(''), '%insert%': registry.insert|default('') }) }}</p>
+        <p>{{ __('legal.registry.company', { '%court%': registry.court|default('')|e, '%section%': registry.section|default('')|e, '%insert%': registry.insert|default('')|e }) }}</p>
     {% elseif legal.operator|default('trade') == 'trade' %}
         {% if registry.office|default(false) %}
-            <p>{{ __('legal.registry.trade_office', { '%office%': registry.office }) }}</p>
+            <p>{{ __('legal.registry.trade_office', { '%office%': registry.office|e }) }}</p>
         {% else %}
             <p>{{ __('legal.registry.trade') }}</p>
         {% endif %}
@@ -51,8 +51,8 @@
         {% set title = legal.regulated.title|default('') %}
         <p>
             {{ __('legal.regulated', {
-                '%title%': title is iterable ? (title[locale] ?? title.cs ?? '') : title,
-                '%chamber%': chamber is iterable ? (chamber[locale] ?? chamber.cs ?? '') : chamber
+                '%title%': (title is iterable ? (title[locale] ?? title.cs ?? '') : title)|e,
+                '%chamber%': (chamber is iterable ? (chamber[locale] ?? chamber.cs ?? '') : chamber)|e
             }) }}
             {%- if legal.regulated.rules_url|default(false) %}
                 <a href="{{ legal.regulated.rules_url }}" class="{{ link_class }}" rel="noopener">{{ __('legal.regulated_rules') }}</a>
@@ -64,7 +64,7 @@
     {% if legal.consumers|default(false) and legal.adr.url|default(false) %}
         {% set adr_name = legal.adr.name|default('') %}
         <p>
-            {{ __('legal.adr', { '%body%': adr_name is iterable ? (adr_name[locale] ?? adr_name.cs ?? '') : adr_name }) }}
+            {{ __('legal.adr', { '%body%': (adr_name is iterable ? (adr_name[locale] ?? adr_name.cs ?? '') : adr_name)|e }) }}
             <a href="{{ legal.adr.url }}" class="{{ link_class }}" rel="noopener">{{ legal.adr.url|replace({'https://': '', 'http://': ''})|trim('/', 'right') }}</a>
         </p>
     {% endif %}

@@ -70,17 +70,17 @@
                 <h2 id="cookie-banner-title" class="mb-1 text-base font-semibold text-night-ink">{{ __('cookie.title') }}</h2>
                 <div id="cookie-banner-desc" class="space-y-1 text-sm leading-relaxed text-night-ink-2">
                     <p>
-                        {{ __('cookie.text', { '%purposes%': purposes_text }) }}
+                        {{ __('cookie.text', { '%purposes%': purposes_text|e }) }}
                         {% if providers is not empty %}
-                            {{ __('cookie.recipients', { '%providers%': providers|join(', ') }) }}
+                            {{ __('cookie.recipients', { '%providers%': providers|join(', ')|e }) }}
                         {% endif %}
                         {{ __('cookie.necessary_only') }}
                     </p>
                     <p>
                         {% if privacy.controllers|default([])|length > 1 %}
-                            {{ __(privacy.controller_model|default('') in ['joint', 'hybrid'] ? 'cookie.controllers_joint' : 'cookie.controllers', { '%controllers%': controller_names }) }}
+                            {{ __(privacy.controller_model|default('') in ['joint', 'hybrid'] ? 'cookie.controllers_joint' : 'cookie.controllers', { '%controllers%': controller_names|e }) }}
                         {% else %}
-                            {{ __('cookie.controller', { '%controllers%': controller_names }) }}
+                            {{ __('cookie.controller', { '%controllers%': controller_names|e }) }}
                         {% endif %}
                         {{ __('cookie.withdraw') }}
                     </p>

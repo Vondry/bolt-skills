@@ -273,6 +273,17 @@ else
     pass "no tracker script or third-party iframe hard-coded in templates."
 fi
 
+# The embed partial embeds only https:// sources: an iframe with a javascript: src (a record field an
+# editor fills) would run in the site's origin once the visitor clicks "load".
+EMBED_FILE="$THEME_DIR/partials/_consent-embed.twig"
+if [ -f "$EMBED_FILE" ]; then
+    if grep -qE "matches '\{\^https://" "$EMBED_FILE"; then
+        pass "_consent-embed.twig embeds only https:// sources."
+    else
+        fail "partials/_consent-embed.twig puts any src into the iframe — a javascript: URL from a record field would run in the site's origin. Copy the https:// check from examples/_consent-embed.twig (CB-02)."
+    fi
+fi
+
 # The site's Google tag: first in <head>, and every script blocked until its category is granted
 GOOGLE_TAG_FILE="$THEME_DIR/partials/_google-tag.twig"
 if [ -f "$GOOGLE_TAG_FILE" ]; then
