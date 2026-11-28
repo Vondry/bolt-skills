@@ -236,7 +236,7 @@ foreach ($config as $key => $definition) {
     }
 }
 if ($taxonomies === []) {
-    out('FAIL', 'config/bolt/taxonomy.yaml defines no taxonomy — Bolt then builds an empty route requirement and every request fails ("Routing requirement for "taxonomyslug" cannot be empty"). Keep at least one (rule 12).');
+    out('FAIL', 'config/bolt/taxonomy.yaml defines no taxonomy — Bolt then builds an empty route requirement and every request fails ("Routing requirement for "taxonomyslug" cannot be empty"). Use examples/taxonomy.placeholder.yaml (rule 12).');
 }
 $unused = [];
 foreach ($taxonomies as $key => $taxonomy) {
@@ -244,12 +244,14 @@ foreach ($taxonomies as $key => $taxonomy) {
     $route = (string) ($taxonomy['singular_slug'] ?? $slug);
     if (isset($usedBy[$key]) || isset($usedBy[$slug])) {
         out('PASS', "{$key} (/{$route}/…) is used by " . implode(', ', $usedBy[$key] ?? $usedBy[$slug]));
+    } elseif ($key === 'placeholder' && count($taxonomies) === 1) {
+        out('PASS', 'no ContentType uses a taxonomy; only the placeholder that keeps Bolt routing (/placeholder/…)');
     } else {
         $unused[] = "{$key} (/{$route}/…)";
     }
 }
-if ($unused !== [] && count($unused) === count($taxonomies)) {
-    out('WARN', 'no ContentType uses a taxonomy; ' . implode(', ', $unused) . ' stay because Bolt cannot route with an empty taxonomy.yaml — their URLs answer 200 with an empty listing (rule 12).');
+if ($unused !== [] && $usedBy === []) {
+    out('WARN', 'no ContentType uses a taxonomy, but taxonomy.yaml defines ' . implode(', ', $unused) . ' — every term URL is a page of the site. Replace the file with examples/taxonomy.placeholder.yaml (rule 12).');
 } elseif ($unused !== []) {
     out('WARN', 'not used by any ContentType: ' . implode(', ', $unused) . ' — every term URL is a page of the site; remove them from taxonomy.yaml (rule 12).');
 }
