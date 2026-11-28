@@ -11,7 +11,9 @@ set -e
 # clone's local .git/info/exclude (never to the committed .gitignore). It never runs a scaffold, an
 # installer or a cache clear. The
 # skills' verify scripts read the project; their `bin/console lint:*` calls and the kernel boot
-# may warm var/cache, which is runtime data.
+# may warm var/cache, which is runtime data. Read-only is not sandboxed: the checks run the project's
+# code (bin/console, vendor/autoload.php, composer and npm tooling, git). Audit a project taken over
+# from someone else in an isolated copy (SKILL.md, "Read-only is not sandboxed").
 #
 # Report directory:
 #   profile.md        what the project is (Bolt version, theme, locales, web server, tooling, git)
@@ -273,12 +275,14 @@ elif [ -n "$BASE_URL" ] && { [ -z "$ONLY_LIST" ] || in_list "http-smoke" "$ONLY_
     SITEMAP_XML=$(curl -s --max-time 30 "$BASE_URL/sitemap.xml" || true)
     if printf '%s' "$SITEMAP_XML" | grep -q "<sitemapindex"; then
         # A sitemap index (tomvondracek/bolt-sitemap): read its child sitemaps from the audited host.
-        for CHILD in $(printf '%s' "$SITEMAP_XML" | grep -oE "<loc>[^<]+</loc>" | sed -E 's#</?loc>##g; s#^https?://[^/]+##' | head -n 50); do
+        # Paths only (one leading slash): a <loc> such as "@other.host/x" or "//other.host/x" would
+        # otherwise turn "$BASE_URL$CHILD" into a request to another host.
+        for CHILD in $(printf '%s' "$SITEMAP_XML" | grep -oE "<loc>[^<]+</loc>" | sed -E 's#</?loc>##g; s#^https?://[^/]+##' | grep -E '^/([^/]|$)' | head -n 50); do
             curl -s --max-time 30 "$BASE_URL$CHILD" || true
         done
     else
         printf '%s' "$SITEMAP_XML"
-    fi | grep -oE "<loc>[^<]+</loc>" | sed -E 's#</?loc>##g; s#^https?://[^/]+##' > "$URLS.base" || true
+    fi | grep -oE "<loc>[^<]+</loc>" | sed -E 's#</?loc>##g; s#^https?://[^/]+##' | grep -E '^/([^/]|$)' > "$URLS.base" || true
     [ -s "$URLS.base" ] || echo "/" > "$URLS.base"
     cp "$URLS.base" "$URLS"
     # The /<locale> variant of every default-locale URL; a sitemap that lists each locale

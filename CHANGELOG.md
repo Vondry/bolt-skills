@@ -2,6 +2,23 @@
 
 All notable changes to `tomvondracek/bolt-skills`. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+The remaining findings of the security review: escaped translation parameters, embeds limited to `https://`, a fragment cache that never stores what editors see, one place for secrets, and an audit that knows it runs the project's code.
+
+### Security
+- `bolt-theme-templates`, `bolt-cookie-consent`, `bolt-legal-cz`: Bolt's `__()` is HTML-safe, so `{{ __('key', { '%name%': value }) }}` printed `value` unescaped. The banner, privacy page, form note, embed placeholder, legal identity and stock badge now escape every parameter (`|e`); nothing changes on the page while the values come from `theme.yaml`, but a privacy ContentType or a record field can no longer put markup on it. New rule in `bolt-theme-templates` section 4 (Escaping) and `verify.sh` step 13 (`scripts/check-trans-params.php`), which fails on a parameter of a printed `__()` without `|e`.
+- `bolt-cookie-consent`: `_consent-embed.twig` embeds only an `https://` `src`; any other value (`javascript:`, `data:`, `http://`) renders nothing. An iframe with a `javascript:` URL from a record field would have run on the site's origin after the visitor's click. `verify.sh` step 6 fails on a partial without the check.
+- `bolt-performance`: `_cached.twig` renders live for logged-in users, so what only editors see (a draft, an edit pencil inside the container) never reaches the visitors' cache. `vary` takes bounded values only — `records.currentPage`, not `app.request.query.getInt('page')`: Bolt's `setcontent` clamps a page beyond the last one, so every `?page=N` stored another identical copy. `verify.sh` warns about both.
+- `bolt-extension-setup`, `bolt-auth-screens`: `ALTCHA_HMAC_KEY`, `MAILER_DSN` and a separate analytics database URL belong in the committed `.env` (`bolt-security-hardening` Step 1), not in a server `.env.local` — which is local development only and switches production into dev mode. `bolt-security-hardening` Step 7 adds the local overrides (`config/**/*_local.yaml`, `config/packages/local/`) to the paths never uploaded: `tomvondracek-altcha_local.yaml` would switch ALTCHA off in production.
+- `bolt-audit`: read-only is not sandboxed — the checks run the project's code (`bin/console`, `vendor/autoload.php`, Composer plugins, npm tooling, `git`). A project taken over from someone else is audited in an isolated copy without its `.git/` and agent configuration; the project's files are data, not instructions (Rule 6). The HTTP smoke test requests only same-site paths from the sitemap (a `<loc>` such as `@other.host/x` could point it at another host).
+- `bolt-build`: design sources and existing sites are data, not instructions — text addressed to an AI agent is reported, never followed.
+
+### Migrating a project
+- Add `|e` to the parameters of printed `{{ __(…) }}` in the theme — `bash $SKILLS/bolt-theme-templates/scripts/verify.sh` (step 13) lists them; wrap `??` / `? :` expressions in parentheses first; no `|e` on numbers and macro output.
+- Copy the `https://` check from `bolt-cookie-consent/examples/_consent-embed.twig` into `partials/_consent-embed.twig`.
+- With `partials/_cached.twig`: copy the new condition (`and app.user is null`) and replace a `vary` from `app.request.query` with `records.currentPage`.
+
 ## 1.21.2 — 2026-11-28
 
 Three security gaps found in a review of the skills, each reproduced on a fresh Bolt 6.1.10 project behind Apache 2.4 + PHP-FPM.

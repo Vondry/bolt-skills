@@ -113,6 +113,8 @@ When the editors should maintain the policy in the admin, the same data can live
 | Banner | `partials/_master.twig` (or `_consent-mode.twig`) reads the consent categories from the **same record** (`{% setcontent privacy_policy = 'privacy' returnsingle %}`), so the banner, the cookie table and the page never disagree |
 | Tracker IDs | The Google tag and its ID in `partials/_google-tag.twig`; other trackers in the `analytics:` block of `theme.yaml` |
 
+Templates that print the record's values inside a translation escape them: `{{ __('privacy.purposes.of_controller', { '%controller%': section.title|e }) }}` — `__()` prints its parameters unescaped (`bolt-theme-templates` section 4, Escaping; its `verify.sh` step 13 checks every printed `__()`).
+
 `verify.sh` detects the model: a `theme.yaml` without `privacy:` and a ContentType whose `cookies` collection has a `category` field. It reads the published record through the project's kernel and Doctrine, validates the inventory like `privacy.cookies`, and checks the sections, the footer link and the cookies on the rendered page. Content of the record lives in the database: a change made locally must be repeated in the production admin, because the database is not uploaded.
 
 ---
@@ -221,6 +223,8 @@ Never write a YouTube, Vimeo or map iframe directly into a template. Use the pla
 } only %}
 ```
 
+Only an `https://` `src` is embedded; any other value (`javascript:`, `data:`, `http://`) renders nothing. That matters when `src` comes from a record field (`src: record.video_url`): an iframe with a `javascript:` URL would run in the site's origin as soon as the visitor clicks the button.
+
 A location map from `bolt-map` sets no cookies, so it needs neither this placeholder nor the banner.
 
 ### Consent record, re-asking and withdrawal
@@ -310,7 +314,7 @@ bash $SKILLS/bolt-cookie-consent/scripts/verify.sh           # sign-off: placeho
 | 3 | Banner partials present, `_consent-mode.twig` in `<head>`, banner included in the master layout |
 | 4 | Reject / Accept (layer 1) and Reject / Save / Accept (layer 2) share identical classes; settings button; layer-2 dialog; switches start off; `role="dialog"`, `aria-labelledby`, `role="switch"` |
 | 5 | No implied-consent wording; one label for "Nastavení cookies" |
-| 6 | No tracker script, gtag call or third-party iframe outside a blocked `type="text/plain"` script; `_google-tag.twig` is in `<head>` and fully blocked |
+| 6 | No tracker script, gtag call or third-party iframe outside a blocked `type="text/plain"` script; `_consent-embed.twig` embeds only `https://` sources; `_google-tag.twig` is in `<head>` and fully blocked |
 | 7 | `cookie-consent.ts` present and imported; no auto-hide |
 | 8 | Footer links the policy (or, in the ContentType model, a record with `|link`) and has `[data-cookie-settings]` |
 | 9 | Privacy page: `theme.yaml` model — route, rendered from `privacy:`, all section anchors; ContentType model — `record_template` exists, the layout reads the same record; banner deferred on the page |

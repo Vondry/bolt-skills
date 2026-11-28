@@ -299,6 +299,7 @@ and Redactor's inline styles need.
 | Never upload | Why |
 | :--- | :--- |
 | `.env.local` | Local development only: on the server it switches production into dev mode (Step 1). |
+| `config/bolt/*_local.yaml`, `config/extensions/*_local.yaml`, `config/packages/local/`, `config/routes/local/` | Local overrides (git-ignored by Bolt, but an SFTP client uploads what is on disk). `tomvondracek-altcha_local.yaml` with `enabled: false` would switch the login's ALTCHA off in production. |
 | `var/` | The live SQLite database (`var/data/`), sessions, logs and cache would be overwritten. |
 | `public/files/`, `public/thumbs/` | Editors' uploads live only on the server. |
 | `.git/`, `node_modules/`, `public/theme/*/node_modules/`, `.idea/`, `tests/`, `var/bolt-audit/`, `var/bolt-build/` | Not needed at runtime; `bolt-htaccess` blocks them, but they should not be there. |

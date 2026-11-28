@@ -1383,6 +1383,22 @@ The helper only adds missing units (by key) and never changes existing translati
 > [!WARNING]
 > Do not write `__('key')|default('Text')`. The translator returns the key itself when a translation is missing, so the default never renders and the page shows `key`. Add the key to every catalog instead (the verification script reports this pattern).
 
+### Escaping: parameters of a printed `__()`
+
+Bolt registers `__()` as HTML-safe, so `{{ __('key', { '%name%': value }) }}` prints the translation **and its parameters** without escaping. A parameter that comes from a record, a `theme.yaml` value or the request would turn its markup into markup on the page — stored XSS as soon as editors fill it (a privacy ContentType instead of `theme.yaml`, a record field). Escape every parameter of a `__()` that is printed directly:
+
+```twig
+{{ __('cookie.recipients', { '%providers%': providers|join(', ')|e }) }}
+{{ __('legal.adr', { '%body%': (adr_name is iterable ? adr_name[locale] : adr_name)|e }) }}
+```
+
+* Wrap expressions with `??` or `? :` in parentheses before `|e` — a filter binds tighter than both.
+* No `|e` on numbers (`items|length`, `records.nbResults`) and on a macro's output (`privacy_ui.date(value)`): the macro already escapes its values, and `|e` on its result would escape them twice.
+* A `__()` that is not printed directly — assigned with `set`, passed to a component or an include — is a plain string the component escapes when it prints it; `|e` there shows `&amp;` (the search page's term, section 3 M).
+* Translation texts themselves stay plain text: no HTML entities or tags in the catalogs.
+
+`verify.sh` step 13 (`scripts/check-trans-params.php`) fails on a parameter of a printed `__()` without `|e`.
+
 ---
 
 ## 5. Automation & Verification Runbook
@@ -1428,6 +1444,7 @@ bash skills/bolt-theme-templates/scripts/verify.sh
     - a Twig hash with `target: '_blank'` (attributes passed to a component: `attrs: { target: '_blank', rel: 'noopener noreferrer' }`);
     - an `<a target="_blank">` in `translations/*.xlf` (CDATA or escaped).
     The `tvondracek.cz` credit must have `noopener` without `noreferrer` (section 3). Twig comments are skipped, and a `rel="{{ … }}"` set by Twig is not checked. Links in content written in the admin need nothing: Bolt's HTML cleaner adds `rel="noreferrer noopener"` to every `target="_blank"` link of a rich-text field when it renders it (`sanitise: true` from `bolt-contenttypes`, `_blank` in `htmlcleaner.allowed_frame_targets`), even when the stored HTML has only `rel="noopener"`.
+13. **Parameters of printed translations** (`scripts/check-trans-params.php`): fails on a parameter of a `{{ __(…) }}` printed directly that does not end in `|e` (numbers and macro output excepted) — section 4, Escaping.
 
 Raw HTML in page orchestrators is a judgement call and is not checked automatically; review pages against the rule in section 1.
 
