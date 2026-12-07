@@ -37,23 +37,16 @@
 
 {#
   A password field with the reveal button. `field` is the form view of a password input; `label`
-  the translated label; `invalid` marks the field at fault; `link` ({href, label}) puts a link on
-  the label row (the login's forgotten password); `autocomplete` is 'current-password' to sign
-  in, 'new-password' to set one. The button starts hidden and js/bolt-auth.js shows it, so without
+  the translated label; `invalid` marks the field at fault; `autocomplete` is 'current-password'
+  to sign in, 'new-password' to set one. Nothing sits between the label and the input, so the tab
+  order runs straight from field to field. The button starts hidden and js/bolt-auth.js shows it, so without
   JavaScript nothing is offered that does not work. Nothing is printed with |raw. The input is
   always type="password" without a value, whatever form type Bolt uses for it.
 #}
-{% macro password(field, label, invalid = false, link = null, autocomplete = 'current-password') %}
+{% macro password(field, label, invalid = false, autocomplete = 'current-password') %}
     {%- import _self as ba -%}
     <div class="ba-field">
-        {% if link %}
-            <div class="ba-label-row">
-                <label class="ba-label" for="{{ field.vars.id }}">{{ label }}</label>
-                <a class="ba-link" href="{{ link.href }}">{{ link.label }}</a>
-            </div>
-        {% else %}
-            <label class="ba-label" for="{{ field.vars.id }}">{{ label }}</label>
-        {% endif %}
+        <label class="ba-label" for="{{ field.vars.id }}">{{ label }}</label>
         <div class="ba-input-group">
             {#- Always type="password" and never a value: Bolt's login field (PasswordWithPreviewType)
                 has no password parent, so the plain form theme would render a text input. -#}

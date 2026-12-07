@@ -39,8 +39,8 @@
     {% endfor %}
 
     {{ form_start(resetForm, {attr: {class: 'ba-form'}}) }}
-        {{ ba.password(first, first.vars.label|trans, firstInvalid, null, 'new-password') }}
-        {{ ba.password(second, second.vars.label|trans, secondInvalid, null, 'new-password') }}
+        {{ ba.password(first, first.vars.label|trans, firstInvalid, 'new-password') }}
+        {{ ba.password(second, second.vars.label|trans, secondInvalid, 'new-password') }}
         {% if messages is not empty %}
             <p class="ba-help is-error" id="ba-error" role="alert">{{ ba.icon('exclamation-circle') }}<span>{{ messages|first }}</span></p>
         {% endif %}

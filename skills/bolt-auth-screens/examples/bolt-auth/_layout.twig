@@ -1,7 +1,8 @@
 {#
   bolt-auth/_layout.twig — the shared layout of Bolt's sign-in screens (bolt-auth-screens).
 
-  Two halves: the brand panel (logo badge, site name, back-to-site link) and the form side
+  Two halves: the brand panel (logo badge and back-to-site link, both to the homepage; site name)
+  and the form side
   ("Bolt CMS" eyebrow, then the screen's {% block form %}). Standalone on purpose: no master
   layout, no menu, no setcontent and no site bundle, so the sign-in works whatever the theme does.
 
@@ -38,10 +39,12 @@
 <body>
 <div class="ba-screen">
     <aside class="ba-panel">
-        <div class="ba-badge">
-            {# The site name follows as text, so the logo itself is decorative. #}
+        {#- The logo links to the homepage for the mouse and touch. The back link below goes to the same
+            page and carries the words, so the badge stays out of the tab order and of the
+            accessibility tree: one tab stop and one announcement for one destination. -#}
+        <a class="ba-badge" href="{{ path('homepage') }}" tabindex="-1" aria-hidden="true">
             <img class="ba-logo" src="{{ asset(auth.logo) }}" width="{{ logo_width }}" height="{{ logo_height }}" alt="">
-        </div>
+        </a>
         <div class="ba-identity">
             <p class="ba-sitename">{{ sitename }}</p>
             <span class="ba-rule" aria-hidden="true"></span>

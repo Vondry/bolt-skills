@@ -115,6 +115,16 @@ foreach (array_keys(STATES) as $state) {
         echo "FAIL $state still links to the password reset\n";
         continue;
     }
+    // The forgotten password follows the sign-in button, so tabbing through the form never stops at it.
+    $reset = strpos($html, '/reset-password"');
+    if ($state === 'login' && ($reset === false || $reset < (int) strpos($html, 'class="ba-btn"'))) {
+        echo "FAIL $state puts the password reset link before the sign-in button (or lacks it)\n";
+        continue;
+    }
+    if (preg_match('/<a class="ba-badge" href="[^"]+"/', $html) !== 1) {
+        echo "FAIL $state renders the logo badge without the link to the homepage\n";
+        continue;
+    }
     if (! str_contains($html, 'class="ba-screen"') || ! str_contains($html, $expected) || ! $marked) {
         echo "FAIL $state renders without " . (! $marked ? 'the field at fault marked' : $expected) . "\n";
     } else {
