@@ -1,0 +1,27 @@
+# bolt-testing — add to .gitlab-ci.yml (bolt-code-quality's pipeline: `.lint` installs PHP, its extensions and
+# the dev dependencies).
+
+# Unit and integration tests on every push (the default suites: no database, no network).
+phpunit:
+  extends: .lint
+  stage: test
+  needs: []
+  script:
+    - composer test -- --log-junit var/junit.xml
+  artifacts:
+    when: always
+    reports:
+      junit: var/junit.xml
+
+# The production smoke test against the live site, by hand after an upload (the pipeline's ▶ button).
+# The CI has no copy of the database, so it never starts a local server: SMOKE_BASE_URL is required here.
+smoke:production:
+  extends: .lint
+  stage: test
+  needs: []
+  when: manual
+  allow_failure: true
+  variables:
+    SMOKE_BASE_URL: "https://www.example.cz"
+  script:
+    - composer smoke

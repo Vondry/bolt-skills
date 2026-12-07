@@ -1,8 +1,12 @@
-# Site plan and build log (project `AGENTS.md`)
+# Site plan, decisions and build progress (project `AGENTS.md`)
 
 Write these sections into the **project's** `AGENTS.md` (below the managed bolt-skills block).
 Every session starts by reading them; every gate updates them. The intake IDs (E1, S3, O6 …)
 refer to `intake.md`.
+
+`AGENTS.md` describes the site as it **is**, not how it got there: what was decided and why, what
+must not be undone, what is still open. The history — what changed when, every tweak and fix — is in
+`git log`, never in `AGENTS.md`.
 
 ```markdown
 ## Site plan
@@ -62,8 +66,20 @@ refer to `intake.md`.
 - bolt-runtime-extensions: FileSizeExtension removed (no downloads)
 - …
 
+## Decisions
+<!-- Architecture and design decisions in force: decision — reason. Impact: what depends on it / what not to undo.
+     No dates, no history; edit an entry when the decision changes. Small tweaks and fixes are in git log. -->
+- **Results live in a second SQLite database** (`var/data/results.sqlite`, Doctrine EM `results`) — Bolt's field
+  storage is too slow for 6,000 rows. Impact: schema changes there go through `doctrine:schema:update --em=results`;
+  the file is uploaded once and never overwritten.
+- **Menu collapses into a drawer below 720 px** (`--breakpoint-menu`, overrides the design's wrapping links). Impact:
+  one variable in `css/tailwind/index.css` moves the breakpoint; `menu.ts` closes the drawer when the window grows.
+- **Records written outside the admin get an author** — Bolt's admin list inner-joins the author and hides the record
+  otherwise. Impact: every import or seed script sets one.
+
 ## Build progress
-<!-- bolt-build: one row per phase; update at every gate. The next session resumes at the first row that is not "done". -->
+<!-- bolt-build: one row per phase; update at every gate. The next session resumes at the first row that is not "done".
+     After Phase 8 the table may shrink to one line: "Build complete (<date>), see Open issues". -->
 
 | Phase | Status | Commit | Notes |
 | :--- | :--- | :--- | :--- |
@@ -79,18 +95,36 @@ refer to `intake.md`.
 
 Status: not started · in progress (step) · done · done with open issues · blocked (reason).
 
-## Decisions log
-<!-- Every choice the agent made without asking: the default it applied, or a judgement call. -->
-- <date> Phase 4: `--breakpoint-menu` set to 64rem — design shows the burger menu below 1024 px. (judgement)
-- <date> Phase 5: `services.excerpt` added — cards show 2 lines of text not present on the detail page. (judgement)
-- <date> Round 3 D4: hover states derived from accent-hover — default, not confirmed.
-
 ## Open issues
 <!-- Problems the agent could not solve; each with what was tried and what is needed. -->
 - [ ] Phase 6: /sluzby listing differs from the design at 375 px (cards 1 column vs. 2) — screenshot var/bolt-build/qa/sluzby-375.png. Needs: confirm intended layout.
 
 ## Handover — questions for the operator
-<!-- Every [DOPLNIT] left in theme.yaml, catalogs or content, and every unconfirmed default. -->
+<!-- Every [DOPLNIT] left in theme.yaml, catalogs or content, and every unconfirmed default. Remove an item once answered. -->
 - [ ] theme.yaml privacy.controllers.0.registry — zápis v obchodním rejstříku
 - [ ] Google Ads conversion ID and label
+- [ ] Hover states derived from accent-hover — default, not confirmed (D4)
 ```
+
+## What belongs where
+
+| Goes to | Examples | Never |
+| :--- | :--- | :--- |
+| `## Site plan` | the intake answers: environment, languages, design source, pages, ContentTypes, operator, autonomy | — |
+| `## Decisions` | a data model choice, a skill default overridden, a security or performance trade-off, a design rule the theme follows, a Bolt quirk every session must respect | dated entries, "changed X to Y" history, CSS tweaks, copy edits, bug fixes, refactors, commit hashes |
+| `## Build progress` | one row per phase while building | per-change notes |
+| `## Open issues` | what is broken or unverified, with what was tried and what is needed | solved items (delete them) |
+| `## Handover` | `[DOPLNIT]`, unconfirmed defaults, questions for the operator | answered items (delete them) |
+| `git log` | everything that was done, when and why | — |
+
+## Keeping AGENTS.md short
+
+Every agent session of the project loads `AGENTS.md` whole, so its size is paid on every request.
+Keep it to what a new session needs to work correctly — as a guide, a few hundred lines.
+- A decision is one to three lines: decision, reason, impact. Details live in the code's comments,
+  `docs/` or the commit message — link to them instead of repeating them.
+- When a decision is replaced, rewrite its entry; when it no longer applies, delete it.
+- After the build, prune: collapse the progress table, delete solved open issues and answered
+  handover items.
+- A session that changes the site's architecture or overrides a skill updates `## Decisions` in the
+  same commit; a session that only adjusts the design or fixes a bug writes nothing here.

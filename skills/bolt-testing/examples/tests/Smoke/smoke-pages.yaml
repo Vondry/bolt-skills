@@ -1,0 +1,21 @@
+# Pages the production smoke test (tests/Smoke/ProductionSmokeTest.php) opens in production mode — bolt-testing.
+#
+#   path:      the page (with a query string if needed)                             required
+#   status:    the HTTP status it must answer                                        default 200 (301 with redirect)
+#   title:     text its <title> contains
+#   h1:        text its first <h1> contains
+#   contains:  texts the page shows (list)
+#   redirect:  the path a 301 / 302 points to (with status: 302 for a temporary one)
+#
+# Keep the texts short and stable — what the page is, not what an editor may rephrase tomorrow:
+# the site name in the homepage title, a page's heading, a number that must be there.
+# Every HTML page must also have a <title>, <html lang> and no error or debug output.
+
+pages:
+  - { path: /, title: 'Example' }
+  - { path: /search?searchTerm=example, status: 200 }
+  - { path: /this-page-does-not-exist, status: 404 }
+
+# Every page of /sitemap.xml (and the sitemaps it lists) must answer 200 the same way.
+# At most this many pages; 0 turns it off.
+sitemap_limit: 200

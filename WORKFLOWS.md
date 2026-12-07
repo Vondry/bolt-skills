@@ -20,8 +20,8 @@ The phases are ordered by real dependencies: every step only needs what earlier 
   ```
 - **Applied vs. verified.** Several skills are applied across more than one phase (for example `bolt-extension-setup` installs packages in Phase 3 and adds theme templates in Phase 6). Their verification only passes once every part exists. [Appendix A](#appendix-a-skill-to-phase-map) lists where each skill is applied and where its verification is expected to pass. Do not chase failures from a verification that is scheduled for a later phase.
 - **Precedence.** The skills implement the [Integration Contract](#integration-contract-single-source-of-truth); if a project deviates from it, record the deviation in the site plan. What the verification scripts cannot check automatically is listed in [Appendix B](#appendix-b-known-limitations).
-- **Translations.** Every skill that renders text ships its units in `examples/translations.<locale>.xlf`. Merge them into the project's catalogs with `php vendor/tomvondracek/bolt-skills/scripts/merge-xliff.php <skill catalog> translations/messages.<locale>.xlf` — it adds missing units and never overwrites existing translations.
-- **Running it end to end.** The `bolt-build` skill executes this workflow from a design (Figma, Pencil, images, an existing site or a brief): it reads the design, asks every question of Phase 0 and the skills in one upfront intake, and then runs Phases 1–8 autonomously, logging progress in the project's `AGENTS.md`.
+- **Translations.** Every skill that renders text ships its units in `examples/translations.<locale>.xlf`. Merge them into the project's catalogs with `php vendor/tomvondracek/bolt-skills/scripts/merge-xliff.php <skill catalog> translations/messages.<locale>.xlf` — it adds missing units and never overwrites existing translations. Catalogs are written by hand: php-translation's `auto_add_missing_translations` is off, and `scripts/clean-xliff.php` removes the units it added (`bolt-theme-templates` section 4).
+- **Running it end to end.** The `bolt-build` skill executes this workflow from a design (Figma, Pencil, images, an existing site or a brief): it reads the design, asks every question of Phase 0 and the skills in one upfront intake, and then runs Phases 1–8 autonomously, keeping the site plan, its decisions and the progress in the project's `AGENTS.md`.
 - **Existing projects.** To check a site that already exists instead of building one, use the `bolt-audit` skill: it runs every skill's verification read-only, reviews the skills one by one and reports findings with the phase and skill that fix them.
 - **Commit after every gate** (`git commit -m "Phase N: …"`) so any phase can be rolled back on its own.
 - **Final verification** runs all skills in phase order: `vendor/tomvondracek/bolt-skills/scripts/verify-all.sh` (see [Phase 8](#phase-8-qa--sign-off)).
@@ -360,11 +360,12 @@ Show the site plan to the user and get approval. Do not start Phase 1 until the 
 - `php bin/console lint:yaml config --parse-tags && php bin/console cache:clear`
 - *Verify:* `bash $SKILLS/bolt-disable-api/scripts/verify.sh` (the HTTP part needs the running site and `BOLT_BASE_URL`; otherwise it reports SKIPPED and is repeated in Phase 8).
 
-### 1.4 Code-Quality Tooling (`bolt-code-quality`, setup)
+### 1.4 Code-Quality Tooling and Tests (`bolt-code-quality`, setup; `bolt-testing`, Steps 1, 2 and 4)
 - Install the dev dependencies, add the composer scripts (`lint`, `lint:fix`, `phpstan`), create `ecs.php`, `phpstan.dist.neon`, the `Makefile` targets and `.gitlab-ci.yml` (replace `<theme_name>` in the `twig` job with the theme folder from the site plan).
-- **Why now:** every PHP file added later (Phase 3) is linted from the moment it is written.
-- `make cscheck` must pass on the stock project.
-- *Verify:* `bash $SKILLS/bolt-code-quality/scripts/verify.sh`
+- Tests: `bash $SKILLS/bolt-testing/scripts/scaffold.sh` — PHPUnit configuration, `.env.test`, the kernel and wiring tests, the production smoke test; composer `test` / `smoke`, `make test` / `make smoke`, the CI `phpunit` job.
+- **Why now:** every PHP file added later (Phase 3) is linted and tested from the moment it is written.
+- `make cscheck` and `make test` must pass on the stock project.
+- *Verify:* `bash $SKILLS/bolt-code-quality/scripts/verify.sh`, `bash $SKILLS/bolt-testing/scripts/verify.sh --no-run`
 
 ### 1.5 Application Security Baseline (`bolt-security-hardening`, Steps 1–5)
 - **`.env`:** every production value from `examples/env`: `APP_ENV=prod`, `APP_DEBUG=0`, a fresh `APP_SECRET` (the generate command of Step 1), `SYMFONY_TRUSTED_HOSTS` and `BOLT_CANONICAL` from the site plan, and the production `DATABASE_URL` / `MAILER_DSN`. It is committed and uploaded. The local `.env.local` is `examples/env.local` only: `APP_ENV=dev`, `APP_DEBUG=1`, an empty `SYMFONY_TRUSTED_HOSTS` and an empty `BOLT_CANONICAL`, and no `APP_SECRET`.
@@ -374,7 +375,7 @@ Show the site plan to the user and get approval. Do not start Phase 1 until the 
 - *Verify:* `bash $SKILLS/bolt-security-hardening/scripts/verify.sh` — the file sections pass now; the live section is repeated in Phase 8.
 
 ### Gate 1
-Verifications 1.1, 1.3 (configuration part), 1.4 and 1.5 (file sections) pass. Commit.
+Verifications 1.1, 1.3 (configuration part), 1.4 (`bolt-testing` with `--no-run`) and 1.5 (file sections) pass. Commit.
 
 ---
 
@@ -630,12 +631,13 @@ Show the user the ContentType list, the URL map per locale and both menus. Get a
 - `cd public/theme/<theme> && npm run prod && cd -` — the build script is called `prod` (`build:css` + `build:js`); there is no `build` script.
 - Bump `assets_version` in `theme.yaml`.
 - `php bin/console cache:clear && APP_ENV=prod php bin/console cache:clear`
+- **Production smoke test** (`bolt-testing` Step 3): list the menu pages, one record per ContentType, the search, redirects and the 404 page in `tests/Smoke/smoke-pages.yaml` with what each shows (`scripts/suggest-pages.php` starts the list), then `make smoke` — the site in production mode on copies of the real databases, every page of the list and the sitemap.
 
 ### 7.5 Production Deployment (`bolt-security-hardening`, Step 7)
 - **[SFTP]** Exclude `.env.local`, `var/`, `public/files/`, `public/thumbs/`, `.git/`, `node_modules/` (also inside the theme), `.idea/`, `tests/` in the SFTP client; the uploaded `.env` is all the server needs — never upload `.env.local` (it would switch production into dev mode).
 - Point the domain at `public/` if the host allows it; otherwise the root `.htaccess` (2.1) forwards.
 - Upload `vendor/` built with `make install_prod` (`composer install --no-dev --optimize-autoloader`), restore dev tools locally with `composer install`.
-- After every upload delete `var/cache/prod/` on the server; run `make db-migrate` where SSH exists.
+- After every upload delete `var/cache/prod/` on the server; run `make db-migrate` where SSH exists; then `SMOKE_BASE_URL=https://<domain> make smoke` (`bolt-testing`) checks the live site.
 - `make audit` (`composer audit`, `npm audit --omit=dev`) before the upload.
 
 ### Gate 7
@@ -655,6 +657,8 @@ php bin/console lint:yaml config --parse-tags
 php bin/console lint:xliff translations
 php bin/console lint:container
 make audit                                           # composer audit + npm audit --omit=dev (bolt-security-hardening)
+make test                                            # unit + integration tests (bolt-testing)
+make smoke                                           # every page in production mode (bolt-testing)
 ```
 
 ### 8.2 Master Verification
@@ -668,7 +672,7 @@ vendor/tomvondracek/bolt-skills/scripts/verify-all.sh --skip=<skills that do not
 - **Target:** zero FAIL; every WARN either fixed or listed under "Expected verification warnings" in the site plan.
 
 ### 8.3 Live Smoke Checks
-Run against the local or staging site (`curl -s -o /dev/null -w '%{http_code}' "$BOLT_BASE_URL<path>"`; `curl -sI` for headers):
+The page rows (200 for every listed page and the sitemap, the 404 page, no debug output) are automated by `make smoke` (`bolt-testing`); the rest needs the real web server. Run against the local or staging site (`curl -s -o /dev/null -w '%{http_code}' "$BOLT_BASE_URL<path>"`; `curl -sI` for headers):
 
 | Request | Expected |
 | :--- | :--- |
@@ -703,7 +707,7 @@ Run against the local or staging site (`curl -s -o /dev/null -w '%{http_code}' "
 ### 8.5 Definition of Done
 - `verify-all.sh`: zero FAIL; warnings fixed or justified in the site plan.
 - `bolt-security-hardening/scripts/verify.sh` with `BOLT_BASE_URL` pointing at **production** after the first deployment: zero FAIL (the live section confirms that no `.env.local` switched the server into dev or debug mode).
-- `make cscheck` and all linters from 8.1 pass.
+- `make cscheck`, `make test`, `make smoke` and all linters from 8.1 pass; after the first deployment `SMOKE_BASE_URL=https://<domain> make smoke` passes against production.
 - Every row of the smoke-check table matches.
 - `bolt-theme-templates/scripts/verify.sh` reports no undefined classes (check [7/10]) and its search check [10/10] passes — with `BOLT_BASE_URL` pointing at production after the first deployment, too.
 - Every translation key exists in every catalog.
@@ -747,6 +751,7 @@ Run against the local or staging site (`curl -s -o /dev/null -w '%{http_code}' "
 | `bolt-add-language` | 1.2 (Step 1), 5.1 (Step 2), 5.5 (Step 3), 5.4 (Step 4), 6.3 (Step 6), 7.2–7.3 (Steps 5, 7) | 8.2, once per secondary locale | multilingual sites |
 | `bolt-disable-api` | 1.3 | 1.3 (configuration), 8.2 (HTTP) | every site (lock-down variant when the API has consumers) |
 | `bolt-code-quality` | 1.4 (setup) | 1.4, 3.2, 8.1, 8.2 | every site |
+| `bolt-testing` | 1.4 (Steps 1, 2, 4), 7.4 (Step 3: the page list) | 1.4 (`--no-run`), 7.4, 8.1, 8.2; against production after 7.5 | every site |
 | `bolt-htaccess` | 2.1 | 2.1, 8.2 | Apache |
 | `bolt-asset-caching` | 2.2 (Steps 1–4), 4.1 (Step 5 through the master layout, `assets_version` in 4.2 / 7.4) | 2.2, 8.2 | every site |
 | `bolt-security-hardening` | 1.5 (Steps 1–5), 2.3 (Step 6), 7.5 (Step 7), 8.1 (`make audit`) | 1.5 (file sections), 8.2 and against production (live section) | every site |

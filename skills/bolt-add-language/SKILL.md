@@ -67,6 +67,8 @@ pages:
   fields:
     title:
       type: text
+      allow_html: false   # plain text (bolt-contenttypes rule 7)
+      sanitise: false
       localize: true
 
 entries:

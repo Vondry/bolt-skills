@@ -337,7 +337,7 @@ db-migrate: ## [prod] to run pending Doctrine migrations (what Bolt recommends a
 
 ### Step 5: Configure GitLab CI (`.gitlab-ci.yml`)
 
-Create or update `.gitlab-ci.yml` at the root. The matrix starts at the PHP version the project requires: `"php": "^8.5"` in `composer.json`, `ARG PHP_VERSION=8.5` in the `Dockerfile`. A lock file resolved on 8.5 can hold packages that need 8.5, so jobs on an older PHP fail at `composer install`. When a newer PHP is released, add it to the `phpstan` matrix.
+Create or update `.gitlab-ci.yml` at the root (the `phpunit` job and the manual production smoke job come from `bolt-testing`, `examples/gitlab-ci_snippet.yml`). The matrix starts at the PHP version the project requires: `"php": "^8.5"` in `composer.json`, `ARG PHP_VERSION=8.5` in the `Dockerfile`. A lock file resolved on 8.5 can hold packages that need 8.5, so jobs on an older PHP fail at `composer install`. When a newer PHP is released, add it to the `phpstan` matrix.
 
 ```yaml
 # GitLab CI: lint the Bolt CMS project (ECS + PHPStan) on PHP 8.5.

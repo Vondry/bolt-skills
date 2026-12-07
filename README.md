@@ -31,6 +31,7 @@ Compatible with **Google Antigravity**, **Claude Code**, **Gemini**, **Cursor**,
 | **`bolt-edit-links`** | Adds the editor's pencil to a finished theme: the `edit` macro opens the record in the page's language on the section's tab, a scan lists every place one belongs, and verification confirms the calls, the tabs and every record page. | [`skills/bolt-edit-links/`](skills/bolt-edit-links/SKILL.md) |
 | **`bolt-auth-screens`** | Bolt's sign-in screens (login, reset request, link sent, new password) in one shared, premium layout: a project changes only seven colours, its logo and a watermark in `theme.yaml`, with contrast checks, self-hosted fonts and inline icons, and a preview of every state. Hardened beyond Bolt's own screens: per-IP rate limits on the reset flow, a strict per-route CSP with nonce and Trusted Types, `no-store` / `no-referrer` / COOP, the admin password policy on the reset form. | [`skills/bolt-auth-screens/`](skills/bolt-auth-screens/SKILL.md) |
 | **`bolt-map`** | 3D city map with a pin that needs no cookies or consent (MapLibre + OpenFreeMap Liberty), following the theme's languages and accent colour and the visitor's light or dark system setting. | [`skills/bolt-map/`](skills/bolt-map/) |
+| **`bolt-testing`** | PHPUnit setup shared by every project (strict `failOn*`, unit / integration suites, `.env.test`, kernel and service-wiring tests) and a production smoke test: the real site in production mode on copies of the SQLite databases — or a running site via `SMOKE_BASE_URL` — opens every listed page and every sitemap page and checks status, `<title>`, `<h1>`, expected texts, redirects, the 404 page, error and debug output and the built assets. | [`skills/bolt-testing/`](skills/bolt-testing/SKILL.md) |
 | **`bolt-build`** | Build a complete website from a design (Figma MCP, Pencil .pen MCP, images/PDF, an existing site or a brief): reads the design, asks every question upfront, then runs the whole workflow autonomously with progress tracking, visual QA and a final audit. | [`skills/bolt-build/`](skills/bolt-build/SKILL.md) |
 | **`bolt-audit`** | Read-only audit of an existing Bolt CMS 6 project against all skills: profile, every verification script, comparison with the examples, per-skill review and a prioritized `AUDIT.md` report. | [`skills/bolt-audit/`](skills/bolt-audit/SKILL.md) |
 
@@ -53,7 +54,11 @@ To orchestrate and scaffold a complete, production-grade Bolt CMS website from a
   php vendor/tomvondracek/bolt-skills/scripts/merge-xliff.php \
       vendor/tomvondracek/bolt-skills/skills/bolt-theme-templates/examples/translations.cs.xlf translations/messages.cs.xlf
   ```
-  Missing units are added; existing translations are never changed.
+  Missing units are added; existing translations are never changed. Catalogs are written by hand only — turn off php-translation's `auto_add_missing_translations` and remove what it added (`bolt-theme-templates` section 4):
+  ```bash
+  php vendor/tomvondracek/bolt-skills/scripts/clean-xliff.php --dry-run translations   # list, then without --dry-run to remove
+  ```
+- Test the site in production mode before and after an upload (`bolt-testing`): `make smoke`, and `SMOKE_BASE_URL=https://www.example.cz make smoke` against the live site.
 
 ---
 

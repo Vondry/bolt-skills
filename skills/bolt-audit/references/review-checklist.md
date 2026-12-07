@@ -81,9 +81,9 @@ never "keep, record as deviation".
 - **Severity hints:** Google Fonts loaded from Google → High (GDPR, also bolt-cookie-consent); contrast below 4.5:1 → Medium; naming / token structure → Low.
 
 ## 12. bolt-contenttypes
-- **Script:** YAML syntax; rules: no `type: html`, singletons with `order: -id`, slug `uses`, no `repeater`, text fields without `localize: true` on multilingual ContentTypes, `localize` without `locales`; `sanitise: true` on every `redactor` / `article` field, no `allow_twig`, no `sanitise: false`.
+- **Script:** YAML syntax; rules: no `type: html`, singletons with `order: -id`, slug `uses`, no `repeater`, text fields without `localize: true` on multilingual ContentTypes, `localize` without `locales`; `sanitise: true` on every `redactor` / `article` field, no `allow_twig`, `sanitise: false` only on a `text` / `textarea` with `allow_html: false`; plain-text fields (titles, names, URLs, phones) still printed as HTML (warning).
 - **Review:** each script error (they are real configuration bugs); non-localized text fields only matter on multilingual sites — a field the editors translate must be `localize: true` (otherwise the English tab overwrites the Czech value), a shared value (name, URL) may stay as it is; YAML anchors for repeated field groups.
-- **Severity hints:** Redactor / Article without `sanitise: true` or any `allow_twig` → High (stored XSS / code execution by editors); singleton without `order: -id` → High (wrong record shown); `type: html` → Medium; missing `uses` → Medium; non-localized text that editors translate → Medium on multilingual sites (content in the wrong language).
+- **Severity hints:** Redactor / Article without `sanitise: true`, any `allow_twig`, or `sanitise: false` on a field printed as HTML → High (stored XSS / code execution by editors); a plain-text field printed as HTML → see bolt-theme-templates step 14 for where it reaches an attribute; singleton without `order: -id` → High (wrong record shown); `type: html` → Medium; missing `uses` → Medium; non-localized text that editors translate → Medium on multilingual sites (content in the wrong language).
 
 ## 13. bolt-menu
 - **Script:** `menu.yaml` existence, YAML, structure (root-slash anchors `/#…`, label parity per locale, no locale prefixes in links, CTA flags), navigation templates, `locale_link` wrapping.
@@ -94,6 +94,8 @@ never "keep, record as deviation".
 - **Script:** directories and master, zero `setcontent` in components, page orchestrators, `locale_link` usage, `__()|default()` misuse, the lightbox labels on every gallery container and translated `aria-label`s on multilingual sites, classes missing from the compiled CSS, `lint:twig`, and the search page per locale.
 - **Review:** raw HTML volume in `pages/` (Appendix B.1); Bolt 6 pager (`pager(records, …)`, not the Bolt 3 API); images through a picture component with `alt`, dimensions and thumbnails (no full-size originals); heading order; translated strings instead of literals on multilingual sites.
 - **Escaping:** step 13 lists parameters of printed `{{ __(…) }}` without `|e`. One fed by a record field or the request is stored / reflected XSS → High; one fed only by `theme.yaml` or code → Low (latent).
+- **Attributes:** step 14 lists HTML fields and Bolt's `|title` / `|excerpt` printed into attributes, and editor URL fields in `href` / `src` without a scheme check. A field editors fill that breaks out of an attribute or takes a `javascript:` URL → Medium (stored XSS by an editor account; broken `alt` on a title with a quote); `&amp;` shown after `|e` → Low.
+- **Catalogs:** step 15 fails while `auto_add_missing_translations` is on or `scripts/clean-xliff.php --dry-run` finds units it added → Low (a unit with filled-in placeholders that freezes a value → Medium).
 - **Severity hints:** a page answering 500 (see `http.md`) → High; classes not in the CSS → High (unstyled UI); originals served instead of thumbnails → Medium (performance); literal strings on a multilingual site → Medium.
 
 ## 15. bolt-helper-pages
@@ -137,7 +139,12 @@ never "keep, record as deviation".
 - **Review:** run the preview server (`php -S 127.0.0.1:8899 -t public $SKILLS/bolt-auth-screens/scripts/preview.php` → `/__bolt-auth/`) and compare it with the site: the panel is the site's darkest colour, the glow its signature colour, the button its primary button, the badge its dark logo. Note a Bolt default login screen (no `login_template`) as a finding. With `--base-url`, ask whether a hidden password reset (no `MAILER_DSN` that can send on the server) is intended; if not, the mailer is a finding (Medium: editors can't reset their password).
 - **Severity hints:** a password field rendered as text, a login screen that fails to render or loses the CSRF token, remember-me or the extension widget slots, no trusted hosts (reset-link poisoning) → High; no rate limit on the reset request, no strict CSP on the screens, the reset form without the password policy → Medium to High; Bolt's default screen, a failed contrast, fonts or icons from a CDN → Medium; drifted templates, a missing watermark or labels → Low.
 
-## 21. bolt-add-language *(multilingual only — once per secondary locale)*
+## 21. bolt-testing
+- **Script (static, `--no-run`):** PHPUnit in `require-dev`, `phpunit.dist.xml` with the `failOn*` attributes, a `smoke` suite outside the default run, `.env.test` (`KERNEL_CLASS`, `APP_DEBUG=1`), the kernel and wiring tests, the smoke test files identical to the skill's, `smoke-pages.yaml` with real expectations, composer / make / CI commands.
+- **Review:** does the CI run the tests on every push; do the project's own classes in `src/` have tests beyond the wiring test; does `smoke-pages.yaml` name the menu pages, a record per ContentType, the search and the 404 page with what they must show. With the operator's agreement run `make smoke` (it copies the databases, but the request analytics record its requests as a bot) or `SMOKE_BASE_URL=<production> make smoke`.
+- **Severity hints:** no tests at all on a site with custom PHP in `src/` → Medium; no smoke test → Low (pages are checked by hand); a smoke run that fails → the severity of the failing page (a 500 → High).
+
+## 22. bolt-add-language *(multilingual only — once per secondary locale)*
 - **Script:** locale in `services.yaml`, ContentType `locales`, catalog existence and unit parity, XLIFF lint, `menu.yaml` labels, locale switcher, `partials/_hreflang.twig` in the master layout.
 - **Review:** in the browser (with `--base-url`), a few `/<code>/…` pages show translated text, not keys or Czech fallbacks (Appendix B.4); `hreflang` alternates in the SEO tags; the switcher keeps the current page instead of jumping home.
 - **Severity hints:** untranslated keys visible → High; missing `hreflang` → Medium; parity gaps in rarely used units → Low.

@@ -41,6 +41,12 @@ const SHARED_NAME = '/(^|_)(url|link|href|email|e_?mail|phone|tel|ico|dic|code|l
  * Bolt\Entity\Content and Bolt\Entity\Field\SetField (bolt/core 6.1). Compared lowercase.
  * `slug` is a getter too, but it is Bolt's own slug field and resolves to it.
  */
+// Field types Bolt prints as HTML by default (allow_html) that can hold plain text instead (rule 7).
+const PLAIN_TEXT_TYPES = ['text', 'textarea'];
+
+// Names of fields that hold plain text printed into attributes: titles, names, URLs, phones, e-mails.
+const PLAIN_TEXT_NAME = '/^(title|name|heading|subtitle|alt)$|(^|_)(title|name|url|link|href|email|e_?mail|phone|tel|facebook|instagram|youtube|linkedin|twitter|whatsapp)$/i';
+
 const RESERVED_FIELD_NAMES = [
     'array', 'author', 'authorname', 'cachekey', 'contenttype', 'createdat', 'defaultlocale',
     'definition', 'definitionfromcontenttypeconfig', 'depublishedat', 'extras', 'field',
@@ -112,10 +118,18 @@ function checkFields(array $fields, string $prefix, bool $isLocalized, array &$f
         if ($type === 'repeater') {
             $findings[] = ['FAIL', "{$path}: type: repeater does not exist since Bolt 5 — use collection + set; rule 4"];
         }
+        $plainText = in_array($type, PLAIN_TEXT_TYPES, true) && ($field['allow_html'] ?? null) === false;
         if (in_array($type, ['redactor', 'article'], true) && ($field['sanitise'] ?? false) !== true) {
             $findings[] = ['FAIL', "{$path}: {$type} without sanitise: true — its HTML is printed unescaped (stored XSS); rule 7"];
-        } elseif (($field['sanitise'] ?? null) === false) {
-            $findings[] = ['FAIL', "{$path}: sanitise: false — its HTML is printed without cleaning (stored XSS); rule 7"];
+        } elseif (($field['sanitise'] ?? null) === false && ! $plainText) {
+            $findings[] = ['FAIL', "{$path}: sanitise: false on a field printed as HTML — its HTML is printed without cleaning (stored XSS); only a text / textarea with allow_html: false may turn cleaning off; rule 7"];
+        } elseif ($plainText && ($field['sanitise'] ?? null) !== false) {
+            $findings[] = ['WARN', "{$path}: allow_html: false without sanitise: false — the cleaner encodes & and Twig encodes it again (\"A &amp; B\" on the page); add sanitise: false; rule 7"];
+        }
+        // URLs, phone numbers, e-mail addresses and titles end up in attributes (href, alt, aria-label).
+        // Printed as HTML (Bolt's default for text), a " in them ends the attribute.
+        if (in_array($type, PLAIN_TEXT_TYPES, true) && ! $plainText && preg_match(PLAIN_TEXT_NAME, (string) $name) === 1) {
+            $findings[] = ['WARN', "{$path}: {$type} '{$name}' holds plain text but Bolt prints it as HTML (a \" ends the attribute it is printed in) — add allow_html: false and sanitise: false; rule 7"];
         }
         if (! empty($field['allow_twig'])) {
             $findings[] = ['FAIL', "{$path}: allow_twig — the content runs as a server-side Twig template; rule 7"];

@@ -88,6 +88,8 @@ __nodes:
       type: text
       group: meta
       label: "Název"
+      allow_html: false   # plain text (bolt-contenttypes rule 7)
+      sanitise: false
       localize: true
       required: true
     slug:

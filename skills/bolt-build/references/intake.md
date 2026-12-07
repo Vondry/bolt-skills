@@ -100,6 +100,6 @@ Ask **L1 first** — who operates the website decides which legal information th
 ## After the intake
 
 Write the site plan, show it once (Checkpoint 0), and after approval start Phase 1. Anything the
-user did not answer gets the default from this table, recorded in the *Decisions log* with
-"default — not confirmed". Operator facts are never defaulted: they stay `[DOPLNIT]` and go to the
+user did not answer gets the default from this table, listed under `## Handover` as
+"default — not confirmed" (and under `## Decisions` when it shapes the architecture). Operator facts are never defaulted: they stay `[DOPLNIT]` and go to the
 handover list.

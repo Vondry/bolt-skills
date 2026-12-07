@@ -1,0 +1,6 @@
+{
+    "scripts": {
+        "test": "@php vendor/bin/phpunit",
+        "smoke": "@php vendor/bin/phpunit --testsuite smoke"
+    }
+}

@@ -115,7 +115,7 @@ products:
   name: Produkty
   singular_name: Produkt
   fields:
-    title: { type: text, class: large, required: true }
+    title: { type: text, class: large, allow_html: false, sanitise: false, required: true }   # plain text: bolt-contenttypes rule 7
     slug: { type: slug, uses: [ title ] }
     teaser: { type: textarea, height: 100px }
     body: { type: redactor, sanitise: true }             # sanitise: bolt-contenttypes rule 7

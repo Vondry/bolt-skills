@@ -417,7 +417,7 @@ Older projects define `App\LocaleLinkExtension` explicitly with `arguments` and 
        class="photoswipe-gallery__link"
        data-pswp-width="{{ size.width }}"
        data-pswp-height="{{ size.height }}">
-        <img src="{{ record.image|thumbnail(400, 300) }}" alt="{{ record.image.alt|default(record|title) }}">
+        <img src="{{ record.image|thumbnail(400, 300) }}" alt="{{ record.image.alt|default(record|title|e) }}">
     </a>
 </div>
 

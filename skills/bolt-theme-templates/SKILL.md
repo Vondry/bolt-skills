@@ -7,7 +7,8 @@ description: >-
   empty state, section header), smart containers (contact section/banner, featured products),
   page orchestrators per ContentType with page-scoped components, the search results page every
   Bolt site serves at /search (in the theme's design, verified live: results with HTTP 200 and the
-  locale kept), their translation catalogs, and automated verification (layout contract, purity,
+  locale kept), their translation catalogs (written by hand: the translator's auto-add off and its
+  units removed), escaping of record values in attributes, and automated verification (layout contract, purity,
   translation traps, undefined classes, lint, search, rel="noopener noreferrer" on links that
   open a new tab).
 ---
@@ -1399,6 +1400,49 @@ Bolt registers `__()` as HTML-safe, so `{{ __('key', { '%name%': value }) }}` pr
 
 `verify.sh` step 13 (`scripts/check-trans-params.php`) fails on a parameter of a printed `__()` without `|e`.
 
+### Escaping: record values in attributes
+
+Twig's autoescape is all the escaping a template needs — no custom filter — as long as the value reaches it as plain text. Three cases print markup into an attribute instead:
+
+* **A text field Bolt prints as HTML.** Bolt's default for `text` and `textarea` is `allow_html: true` + `sanitise: true`: the value arrives as HTMLPurifier output marked safe, which Twig never escapes, and the cleaner leaves `"` alone. `alt="{{ item.title }}"` breaks at the first quote in the title (`Restaurace "U Lípy"`), and an editor can append attributes. `|e` or `|striptags` close the hole but print `A &amp; B`, because the cleaner already encoded the `&`. Fix the field, not the template: plain-text fields (titles, names, URLs, phones, captions) declare `allow_html: false` + `sanitise: false` (`bolt-contenttypes` rule 7), and `alt="{{ item.title }}"` is then correct as written. A field that really holds markup (a Redactor text) and must still appear in an attribute — a tooltip, an `alt` fallback — goes through `{{ value|striptags|replace({'"': '&quot;'})|raw }}`: the cleaner has run on output, `striptags` leaves no tag, the only character that could end the attribute is replaced, and entities such as `&nbsp;` display as they should.
+* **Bolt's HTML-safe filters.** `|title`, `|excerpt` and `|plaintext` return text Bolt marks safe without escaping it. Between tags that is their purpose; in an attribute end them with `|e`:
+
+  ```twig
+  alt="{{ (record|image).alt|default(record|title|e) }}"
+  ```
+* **A field used as a URL.** Escaping keeps the `"` in, not a `javascript:` URL (the field's `pattern: url` is checked only in the browser). Print an editor's URL only after Twig's own `matches` test:
+
+  ```twig
+  {% if sponsor.sponsor_url matches '{^https?://}i' %}
+      <a href="{{ sponsor.sponsor_url }}" target="_blank" rel="noopener noreferrer">{{ sponsor.title }}</a>
+  {% endif %}
+  ```
+
+  Use `'{^(https?://|mailto:|tel:)}i'` for a field that may hold an e-mail or phone link. Links built by Twig (`locale_link()`, `path()`, `tel:{{ phone }}` with a fixed scheme) need no check.
+
+`verify.sh` step 14 (`scripts/check-attribute-values.php`) reads the field definitions from `contenttypes.yaml`: it fails on an HTML field printed into an attribute, on `|title` / `|excerpt` / `|plaintext` without a final `|e` there, and on a field that starts an `href` / `src` without a `matches` / `starts with` check of the same value in that template; it warns on `|e` / `|striptags` applied to an HTML field (`&amp;` on the page). It also fails on a plain-text field printed with `|raw` anywhere (never cleaned — the editor's markup on the page) and warns when one is passed to a variable some template prints with `|raw`.
+
+### Catalogs are written by hand
+
+Bolt's stock `config/packages/translation.yaml` enables php-translation's `auto_add_missing_translations`. Wherever Symfony's profiler runs — `dev`, and functional tests — it stores every text the translator could not find as a new unit of `translations/<domain>.<locale>.xlf` at the end of the request: admin flash messages, form labels, Bolt's own strings, names an editor typed. The units get committed with the next change. Each stores what the translator returned — the text itself, or the text with its placeholders already filled in (`Limit the length to %s characters` → `… to 255 characters`), which freezes one request's values into every later page. Turn it off:
+
+```yaml
+# config/packages/translation.yaml
+translation:
+  auto_add_missing_translations:
+    enabled: false
+    config_name: site
+```
+
+Then remove the units it already wrote:
+
+```bash
+php vendor/tomvondracek/bolt-skills/scripts/clean-xliff.php --dry-run translations   # list them
+php vendor/tomvondracek/bolt-skills/scripts/clean-xliff.php translations             # remove them
+```
+
+The script removes every unit whose target equals its source (or the source with its placeholders filled in). It keeps — and lists — such a unit when another catalog in `translations/` translates the same key differently, because there the identical unit stops the fallback locale's text from showing. A missing translation is added by hand to every catalog (`merge-xliff.php` for a skill's units). `verify.sh` step 15 fails while the option is on or such units remain.
+
 ---
 
 ## 5. Automation & Verification Runbook
@@ -1445,6 +1489,8 @@ bash skills/bolt-theme-templates/scripts/verify.sh
     - an `<a target="_blank">` in `translations/*.xlf` (CDATA or escaped).
     The `tvondracek.cz` credit must have `noopener` without `noreferrer` (section 3). Twig comments are skipped, and a `rel="{{ … }}"` set by Twig is not checked. Links in content written in the admin need nothing: Bolt's HTML cleaner adds `rel="noreferrer noopener"` to every `target="_blank"` link of a rich-text field when it renders it (`sanitise: true` from `bolt-contenttypes`, `_blank` in `htmlcleaner.allowed_frame_targets`), even when the stored HTML has only `rel="noopener"`.
 13. **Parameters of printed translations** (`scripts/check-trans-params.php`): fails on a parameter of a `{{ __(…) }}` printed directly that does not end in `|e` (numbers and macro output excepted) — section 4, Escaping.
+14. **Record values in attributes** (`scripts/check-attribute-values.php`): fails on a field Bolt prints as HTML inside an attribute, on `|title` / `|excerpt` / `|plaintext` there without a final `|e`, on a field that starts an `href` / `src` without a scheme check, and on a plain-text field printed with `|raw`; warns on `|e` / `|striptags` on an HTML field and on a plain-text field passed to a variable printed with `|raw` — section 4, Escaping: record values in attributes. `bolt-auth/` is skipped.
+15. **Catalogs written by hand**: fails while `auto_add_missing_translations` is enabled in `config/packages/translation.yaml`, or while `scripts/clean-xliff.php --dry-run` finds units it added — section 4, Catalogs are written by hand.
 
 Raw HTML in page orchestrators is a judgement call and is not checked automatically; review pages against the rule in section 1.
 
@@ -1492,6 +1538,8 @@ Name tokens by role, not by position: `--spacing-page` / `--spacing-page-end` re
 | **Bolt 3 pager API** (`records.pager`, `pager.totalpages`, `makelink`) | Pagination never renders on Bolt 6. | `{{ pager(records, template = 'components/ui/pagination.twig') }}` (Pagerfanta). |
 | **PhotoSwipe attributes on `<img>`** | The lightbox never opens. | `a.photoswipe-gallery__link` inside `.photoswipe-gallery` (`picture.twig` with `pswp: true`). |
 | **`__('key')\|default('…')`** | The key is shown instead of the text. | Add the key to every catalog. |
+| **A quote in a title breaks the image** | `alt="{{ item.title }}"` ends at the `"`; with `\|e` the page shows `&amp;`. | Make the field plain text (`allow_html: false` + `sanitise: false`, `bolt-contenttypes` rule 7); end Bolt's `\|title` with `\|e` in attributes. |
+| **New units appear in `translations/` after browsing or running tests** | `auto_add_missing_translations` is on. | Turn it off and run `scripts/clean-xliff.php` (section 4). |
 | **No search template** (`search_results_template: search.twig`, file missing) | `/search` answers 500 or renders the listing template without a form — on every site, linked or not. | `scaffold.sh` (section 3 M); `verify.sh` step 11. |
 | **Search form posting to `path('search')`** | On `/en/search`, pressing Search shows the Czech results. | Submit to the current route (`search-form.twig`). |
 | **Search term unescaped in `{{ __() }}`** | `<img>` or `<a>` from the URL appears in the heading (Bolt's cleaner keeps allowed tags, `__()` printed directly is not escaped). | `searchTerm\|e` where `__()` is printed directly; the plain term where its result goes to a component that escapes — `\|e` there shows `&lt;b&gt;` and `&amp;amp;`. |

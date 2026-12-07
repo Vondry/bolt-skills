@@ -15,7 +15,7 @@
 
         {% if record|image %}
             <img src="{{ record|thumbnail(1200, 675, 'crop') }}"
-                 alt="{{ (record|image).alt|default(record|title) }}"
+                 alt="{{ (record|image).alt|default(record|title|e) }}"
                  class="mt-8 w-full h-auto aspect-video object-cover rounded-sm">
         {% endif %}
 

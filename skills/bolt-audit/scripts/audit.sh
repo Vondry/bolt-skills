@@ -194,7 +194,7 @@ EOF
 SKILLS=(bolt-timezone bolt-disable-api bolt-code-quality bolt-htaccess bolt-asset-caching
         bolt-security-hardening bolt-performance bolt-extension-setup bolt-runtime-extensions bolt-theme-init
         bolt-tailwind-theme bolt-contenttypes bolt-menu bolt-theme-templates bolt-helper-pages
-        bolt-cookie-consent bolt-legal-cz bolt-map bolt-auth-screens bolt-edit-links bolt-add-language)
+        bolt-cookie-consent bolt-legal-cz bolt-map bolt-auth-screens bolt-edit-links bolt-testing bolt-add-language)
 
 printf "skill\tstatus\tfailures\twarnings\tnote\n" > "$OUT/summary.tsv"
 
@@ -245,6 +245,11 @@ for skill in "${SKILLS[@]}"; do
                 continue
             fi
             run_skill "$skill" "$SCRIPT" "$OUT/logs/$skill.log"
+            ;;
+        bolt-testing)
+            # Static checks only: the smoke run would record its requests in the project's request analytics
+            # database (an audit changes nothing). Run `make smoke` separately when the operator agrees.
+            run_skill "$skill" "$SCRIPT" "$OUT/logs/$skill.log" --no-run
             ;;
         bolt-add-language)
             if [ -z "$SECONDARY" ]; then

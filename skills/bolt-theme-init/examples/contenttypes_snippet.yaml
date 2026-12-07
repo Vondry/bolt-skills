@@ -10,6 +10,8 @@ products:
     title:
       type: text
       class: large
+      allow_html: false   # plain text: Twig escapes it, also in alt / aria-label (bolt-contenttypes rule 7)
+      sanitise: false
       required: true
     slug:
       type: slug

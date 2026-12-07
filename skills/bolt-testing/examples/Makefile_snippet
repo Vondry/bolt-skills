@@ -1,0 +1,7 @@
+# bolt-testing — add to the project's Makefile (and the target names to .PHONY)
+
+test: ## to run the unit and integration tests (in-memory, no database needed)
+	composer test
+
+smoke: ## to open every page in production mode on copies of var/data (SMOKE_BASE_URL=https://… for a running site)
+	composer smoke

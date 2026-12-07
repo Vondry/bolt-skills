@@ -4,7 +4,8 @@ description: >-
   Use this skill whenever you need to create, modify, or validate ContentTypes
   and fields in Bolt CMS (config/bolt/contenttypes.yaml). Enforces strict best practices:
   no raw html fields (use redactor or article), sanitise: true on every rich-text
-  field and never allow_twig, mandatory order: -id on singletons, no reserved field
+  field and never allow_twig, plain-text fields (titles, names, URLs, phones) as allow_html: false +
+  sanitise: false so Twig escapes them also in attributes, mandatory order: -id on singletons, no reserved field
   names (icon, status, author, … — and label, value, name, type inside sets), an explicit
   slug on every ContentType, all identifiers in English, admin icons only from the Font Awesome
   5.15.4 solid set Bolt bundles (no FA 6 names like sliders or screwdriver-wrench), viewless resource blocks, collection/set structuring,
@@ -100,12 +101,16 @@ site_settings:
   fields:
     company_name:
       type: text
+      allow_html: false   # plain text (rule 7)
+      sanitise: false
       required: true
     contact_email:
       type: email
       required: true
     phone:
       type: text
+      allow_html: false
+      sanitise: false
 ```
 
 ---
@@ -133,6 +138,8 @@ blocks:
   fields:
     title:
       type: text
+      allow_html: false   # plain text (rule 7)
+      sanitise: false
       required: true
       localize: true
     slug:
@@ -171,6 +178,8 @@ buttons:
         href:
           type: text
           label: "Odkaz / URL"
+          allow_html: false   # plain text (rule 7)
+          sanitise: false
           required: true
         variant:
           type: select
@@ -208,6 +217,8 @@ __nodes:
       type: text
       group: meta
       label: "Název / Title"
+      allow_html: false   # plain text: escaped by Twig everywhere, also in attributes (rule 7)
+      sanitise: false
       localize: true
       required: true
     slug:
@@ -230,9 +241,9 @@ __nodes:
 
 ---
 
-### 7. Rich Text Is Sanitised: `sanitise: true`, Never `allow_twig`
+### 7. Rich Text Is Sanitised, Plain Text Is Plain: `sanitise: true` or `allow_html: false`, Never `allow_twig`
 > [!IMPORTANT]
-> Every `redactor` and `article` field **MUST** declare `sanitise: true`. No field may set `allow_twig: true`, and no field may switch cleaning off with `sanitise: false`.
+> Every `redactor` and `article` field **MUST** declare `sanitise: true`. No field may set `allow_twig: true`. Only a `text` / `textarea` that holds plain text may switch cleaning off — and only together with `allow_html: false`.
 
 * **Why `sanitise`:** Bolt cleans HTML through its HTML cleaner (`htmlcleaner` in `config/bolt/config.yaml`, HTMLPurifier) only for fields with `sanitise: true`. Bolt turns it on by default for `text`, `textarea`, `html` and `markdown` — but **not** for `redactor` and `article`, which render their stored HTML unescaped. Without it, any editor (or a stolen editor account) can store `<script>` or `onerror=` in content and run it in every visitor's browser, including an administrator's (stored XSS). Cleaning happens on output, so existing content is covered as soon as the option is set.
 * **What changes on the page:** nothing editors use. On a real project the only differences were `×` in thumbnail URLs being percent-encoded (still valid), Redactor's internal `data-image` attribute being removed, and images without alternative text getting the file name as `alt`. Embedded iframes are removed when `iframe` is not in `htmlcleaner.allowed_tags` (`bolt-security-hardening` removes it — embeds go through `_consent-embed.twig`); where `iframe` stays allowed, the cleaner drops `allowfullscreen` (see `bolt-security-hardening` Step 4 for the template fix).
@@ -252,6 +263,28 @@ body:
 ```
 
 With YAML anchors, put `sanitise: true` into the shared field node so every ContentType inherits it.
+
+#### Plain-text fields: `allow_html: false` + `sanitise: false`
+
+A `text` or `textarea` field that holds plain text — a title, a name, a URL, a phone number, an e-mail address, a caption — declares both options:
+
+```yaml
+title:
+  type: text
+  allow_html: false   # a plain string: Twig escapes it wherever it is printed
+  sanitise: false     # nothing to clean: no markup ever reaches the page
+sponsor_url:
+  type: text
+  allow_html: false
+  sanitise: false
+  pattern: url        # the browser's check only — the template checks the scheme (bolt-theme-templates, Escaping)
+```
+
+* **Why:** Bolt's defaults for `text` and `textarea` are `allow_html: true` and `sanitise: true`. The value then reaches Twig as HTMLPurifier output marked safe (`Twig\Markup`): Twig never escapes it, and the cleaner leaves `"` as it is. Between tags that is fine, but in an attribute — `alt="{{ item.title }}"`, `aria-label`, `title`, `data-*`, `content` — a title such as `Restaurace "U Lípy"` ends the attribute, and an editor can add attributes of their own (`x" onmouseover="…`). Twig's own filters do not rescue it: `|e` and `|striptags` escape the `"`, but the cleaner has already turned `&` into `&amp;`, so the page shows `A &amp; B`.
+* **With both options** the field is a plain string. Twig's autoescape prints it correctly everywhere — `&amp;` and `&quot;` once, `<script>` as text — with no filter in the template. Nothing is lost: plain text has no markup to clean.
+* **Not for fields that allow inline markup** (a role with `<s>…</s>`, a heading with a `<br>`): they stay HTML (`sanitise: true`) and are printed between tags only, never into an attribute.
+* **Never printed with `|raw`.** A plain-text field is not cleaned: `{{ item.title|raw }}` would put the editor's markup on the page. A field the templates print with `|raw` (directly, or through a component variable such as `heading|raw`) holds markup on purpose — leave it HTML, or drop the `|raw` first. `bolt-theme-templates` `verify.sh` step 14 fails on the direct case and warns on the indirect one.
+* **Existing content:** before switching a field, look for stored markup or entities (`SELECT value FROM bolt_field_translation WHERE value LIKE '%<%' OR value LIKE '%&%;%'`) — after the switch they print literally. Edit those records first.
 
 ---
 
@@ -431,7 +464,7 @@ The rules are checked by `scripts/check-contenttypes.php` on the parsed YAML (me
 5. **Shared vs. Translated Fields (warning):** Flags text fields (`text`, `textarea`, `html`, `markdown`, `redactor`, `article`) without `localize: true` in multilingual ContentTypes. Fields whose name marks a shared value (`…url`, `…link`, `…email`, `…phone`, `ico`, `dic`, social network names) are skipped. Also warns when fields are `localize: true` but the ContentType has no `locales`.
 6. **Valid Slugs:** Verifies that every `type: slug` field defines the `uses` mapping when its ContentType has a text field to generate it from (a slug the editors type — a year, a code — next to no text field is fine).
 7. **Permitted Locales:** Verifies ContentType `locales` are declared in `app_locales`.
-8. **Sanitised Rich Text:** Flags `redactor` and `article` fields without `sanitise: true`, any `allow_twig: true`, and `sanitise: false` on any field.
+8. **Sanitised Rich Text, Plain Plain Text:** Fails on `redactor` and `article` fields without `sanitise: true`, any `allow_twig: true`, and `sanitise: false` on a field printed as HTML (anything but a `text` / `textarea` with `allow_html: false`). Warns on `allow_html: false` without `sanitise: false` (`&` encoded twice), and on a `text` / `textarea` whose name marks plain text (`title`, `name`, `…_url`, `…_phone`, `…_email`, social networks, …) that is still printed as HTML.
 9. **Reserved Field Names:** Fails on any field (top level, collection item, set sub-field) named after a method of Bolt's `Content` entity, and on set sub-fields named after a `SetField` method (rule 8).
 10. **Explicit Slug:** Fails when a ContentType has no `slug:` and the slug Bolt infers from `name` differs from its key (rule 9).
 11. **Bolt Configuration Notices:** Runs `bolt-build/scripts/config-notices.php` — the dashboard widget's checks — and fails on any warning or danger notice.
@@ -454,6 +487,8 @@ __nodes:
       type: text
       group: meta
       label: "Název"
+      allow_html: false   # plain text (rule 7)
+      sanitise: false
       localize: true
       required: true
     slug:
@@ -500,6 +535,8 @@ settings:
   fields:
     phone:
       type: text
+      allow_html: false
+      sanitise: false
     email:
       type: email
 
