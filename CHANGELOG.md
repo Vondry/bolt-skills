@@ -2,7 +2,9 @@
 
 All notable changes to `tomvondracek/bolt-skills`. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 1.25.0 — 2026-12-07
+
+A clickable logo on the sign-in screens and a login form that tabs straight from the password to the button.
 
 ### Changed
 - `bolt-auth-screens`: the logo badge on the brand panel links to the homepage, like the domain link under the site name (mouse and touch only: `tabindex="-1"` and `aria-hidden`, since the domain link already gives keyboard and screen-reader users the same destination). „Zapomenuté heslo“ moved from the password's label row to under the form, after the sign-in button (in `ba-foot`, as „Zpět k přihlášení“ on the reset screens), so tabbing through the login no longer stops at it between the username and the password; without a mailer the `bolt_auth.reset_unavailable` hint takes its place there. `ba.password()` loses its `link` argument (`ba.password(field, label, invalid, autocomplete)`). `preview.php check` (verify.sh section 8) fails when the reset link comes before the button or the badge has no link.
