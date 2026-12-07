@@ -144,7 +144,12 @@ never "keep, record as deviation".
 - **Review:** does the CI run the tests on every push; do the project's own classes in `src/` have tests beyond the wiring test; does `smoke-pages.yaml` name the menu pages, a record per ContentType, the search and the 404 page with what they must show. With the operator's agreement run `make smoke` (it copies the databases, but the request analytics record its requests as a bot) or `SMOKE_BASE_URL=<production> make smoke`.
 - **Severity hints:** no tests at all on a site with custom PHP in `src/` → Medium; no smoke test → Low (pages are checked by hand); a smoke run that fails → the severity of the failing page (a 500 → High).
 
-## 22. bolt-add-language *(multilingual only — once per secondary locale)*
+## 22. bolt-readme
+- **Script:** `README.md` is not Bolt's stock skeleton, has the template's sections, names the theme and every ContentType, names only existing `make` targets and files, matches the Bolt version and domain, and holds no secret from `.env` / `.env.local`.
+- **Review:** could a developer new to the project run it locally, deploy it and find its live data and secrets from the README alone? Is the deployment section the real procedure? Does it link `AGENTS.md` instead of repeating the decisions?
+- **Severity hints:** a secret in the README → High (repositories get shared, cloned, mirrored); stock README → Low; a wrong deployment procedure → Medium.
+
+## 23. bolt-add-language *(multilingual only — once per secondary locale)*
 - **Script:** locale in `services.yaml`, ContentType `locales`, catalog existence and unit parity, XLIFF lint, `menu.yaml` labels, locale switcher, `partials/_hreflang.twig` in the master layout.
 - **Review:** in the browser (with `--base-url`), a few `/<code>/…` pages show translated text, not keys or Czech fallbacks (Appendix B.4); `hreflang` alternates in the SEO tags; the switcher keeps the current page instead of jumping home.
 - **Severity hints:** untranslated keys visible → High; missing `hreflang` → Medium; parity gaps in rarely used units → Low.

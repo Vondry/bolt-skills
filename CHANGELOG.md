@@ -2,6 +2,25 @@
 
 All notable changes to `tomvondracek/bolt-skills`. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+A README that describes the project instead of Bolt's skeleton.
+
+### Added
+- `bolt-readme` (new skill): when a site is done (WORKFLOWS 8.5, the last step before the Definition of Done), `README.md` is rewritten from Bolt's stock "Bolt 5 standard project skeleton" into the project's own: what the site is and for whom, live and admin URLs, operator, stack and versions, content model (every ContentType), pages and redirects, custom code, local setup (incl. how to get a database), theme build, tests, deployment, operations (where secrets and live data are, cron, accounts) and further reading. `scripts/facts.php` reads the facts out of the project — `composer.lock`, `.env` hosts (never secret values), `contenttypes.yaml` with record counts, `menu.yaml`, the routes and `app:*` commands the project adds, `src/`, the theme, `make` targets, CI jobs, tests, hosting hints, `AGENTS.md` and `docs/`; `examples/README.template.md` gives the sections. `verify.sh` fails on stock text or placeholders, missing sections, drift (theme, ContentTypes, `make` targets, links; Bolt version and domain warn) and on the value of any secret from `.env` / `.env.local` or credentials in a URL. In `verify-all.sh`, `bolt-audit` and `bolt-build` Step 6.
+
+- `bolt-testing`: `testHomepageLinksWork` opens every link of the homepage to the site itself (menus, footer, buttons) — a menu item pointing at a removed page fails.
+
+### Changed
+- `WORKFLOWS.md` Phase 8: 8.5 is the project README, 8.6 the Definition of Done (which now asks for it).
+
+### Fixed
+- `bolt-testing`: the asset check ignores third-party hosts (analytics scripts, SDKs) instead of requesting their paths from the site; URLs with non-ASCII characters (`×` in Bolt's thumbnail URLs) are percent-encoded before `parse_url()`, which replaced bytes of them and sent a wrong path.
+
+### Migrating a project
+- `bash vendor/tomvondracek/bolt-skills/skills/bolt-testing/scripts/scaffold.sh --update` (the smoke test's new link check and fixes).
+- `php vendor/tomvondracek/bolt-skills/skills/bolt-readme/scripts/facts.php`, write `README.md` from `skills/bolt-readme/examples/README.template.md`, then `bash vendor/tomvondracek/bolt-skills/skills/bolt-readme/scripts/verify.sh`.
+
 ## 1.23.0 — 2026-12-07
 
 A testing skill with a production smoke test, catalogs that only change by hand, record values escaped by Twig itself in attributes, and an `AGENTS.md` that records decisions instead of a change log.

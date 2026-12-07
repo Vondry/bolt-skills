@@ -3,7 +3,7 @@ name: bolt-build
 description: >-
   Build a complete Bolt CMS 6 website from a supplied design — Figma (Figma MCP), Pencil / pen.dev
   (.pen via Pencil MCP), exported images or PDF, an existing website, or a brief — by running the
-  whole WORKFLOWS.md (Phases 0–8, all 22 skills) autonomously. Reads the design first, asks every
+  whole WORKFLOWS.md (Phases 0–8, all 23 skills) autonomously. Reads the design first, asks every
   question the workflow needs in one upfront intake, writes the site plan, then builds, verifies,
   commits gate by gate and keeps the site plan, its decisions and the progress in a short AGENTS.md
   (no change log — that is git). Use when asked to create, build or
@@ -25,7 +25,7 @@ to end with as little interruption as possible*:
 
 | File | Use |
 | :--- | :--- |
-| [`references/intake.md`](references/intake.md) | Every question the 22 skills need, in five rounds, with defaults and the phase that uses each answer |
+| [`references/intake.md`](references/intake.md) | Every question the 23 skills need, in five rounds, with defaults and the phase that uses each answer |
 | [`references/design-sources.md`](references/design-sources.md) | What to extract from Figma MCP, Pencil MCP, images/PDF, an existing site or a brief; token mapping; visual QA loop |
 | [`references/site-plan-template.md`](references/site-plan-template.md) | Site plan, decisions, build progress, open issues and handover — written into the project's `AGENTS.md`; what belongs there and what does not |
 | `scripts/preflight.sh` | Tools, PHP extensions, Bolt version, console, database, git, local URL — before Phase 1 |
@@ -123,7 +123,7 @@ Where the design and the intake answers flow in:
 
 ## Step 6 — Final verification and audit
 
-1. Phase 8 of `WORKFLOWS.md` in full (8.1–8.5).
+1. Phase 8 of `WORKFLOWS.md` in full (8.1–8.6), ending with the project's `README.md` (`bolt-readme`, 8.5): the stock Bolt skeleton text replaced by what the site is, how to run, test and deploy it, and where its data and secrets live.
 2. An independent check of the finished site with the audit runner:
    ```bash
    bash $SKILLS/bolt-audit/scripts/audit.sh --base-url=<local URL>

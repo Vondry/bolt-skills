@@ -6,8 +6,8 @@ description: >-
   production .env), the kernel and service-wiring tests every project carries, and a production smoke
   test that starts the real site in production mode (APP_ENV=prod, debug off, the production cache,
   copies of the SQLite databases) and opens every page of a short list and of the sitemap over HTTP —
-  status, <title>, <h1>, expected texts, redirects, the 404 page, no error or debug output, the built
-  assets — or the same checks against a running site (SMOKE_BASE_URL) after an upload. Includes the
+  status, <title>, <h1>, expected texts, redirects, the 404 page, no error or debug output, the homepage's
+  links and built assets — or the same checks against a running site (SMOKE_BASE_URL) after an upload. Includes the
   Makefile / composer / GitLab CI wiring, a page-list generator and verification.
 ---
 
@@ -73,6 +73,7 @@ The checks:
 | `testRunsInProductionMode` | `/` does not answer 200, or carries `X-Debug-Token` / the web debug toolbar (debug on in "production") |
 | `testPage` (one case per entry of `smoke-pages.yaml`) | the status differs; the `<title>` / first `<h1>` does not contain the expected text; a `contains:` text is missing; a redirect points elsewhere; or — on every HTML page — there is no `<title>`, no `<html lang>`, or the body has error or debug output (`Stack trace:`, `Fatal error`, PHP warnings, Twig's exception text, the toolbar, a `[DOPLNIT]` placeholder) |
 | `testSitemapPages` | a page of `/sitemap.xml` (following a sitemap index; only paths, never another host; at most `sitemap_limit`) does not answer 200 or fails the HTML checks above. All problems are listed together |
+| `testHomepageLinksWork` | a link of the homepage to the site itself (menus, footer, buttons, lightbox images — not `/bolt`) does not answer 2xx or a redirect: a menu item pointing at a page that no longer exists |
 | `testHomepageAssetsExist` | a stylesheet, script, preloaded file or icon the homepage links from the site does not answer 200 with content (theme not built, `assets_version` pointing at nothing) |
 
 ## Step 3: The page list (`tests/Smoke/smoke-pages.yaml`)

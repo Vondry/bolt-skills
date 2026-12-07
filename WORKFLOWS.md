@@ -704,7 +704,10 @@ The page rows (200 for every listed page and the sitemap, the 404 page, no debug
 - Sign-in screens: the preview server of `bolt-auth-screens` shows every state in the site's colours at desktop and 390 px; sign in once on the real `/bolt/login` (password reveal, remember-me, wrong password alert).
 - Editor pencils: logged in, run `$SKILLS/bolt-edit-links/scripts/edit-links-browser.js` on a frontend page — `missingTabs` and `errors` are empty. Click one pencil per ContentType (right tab, right language); a private window shows none.
 
-### 8.5 Definition of Done
+### 8.5 Project README (`bolt-readme`)
+Last, when everything else passes: replace Bolt's stock `README.md` with one about this site — `php $SKILLS/bolt-readme/scripts/facts.php` collects the facts, `examples/README.template.md` gives the sections (what the site is, live and admin URLs, operator, stack, content model, URLs, custom code, local setup, theme, tests, deployment, operations, further reading). No secret values. *Verify:* `bash $SKILLS/bolt-readme/scripts/verify.sh`.
+
+### 8.6 Definition of Done
 - `verify-all.sh`: zero FAIL; warnings fixed or justified in the site plan.
 - `bolt-security-hardening/scripts/verify.sh` with `BOLT_BASE_URL` pointing at **production** after the first deployment: zero FAIL (the live section confirms that no `.env.local` switched the server into dev or debug mode).
 - `make cscheck`, `make test`, `make smoke` and all linters from 8.1 pass; after the first deployment `SMOKE_BASE_URL=https://<domain> make smoke` passes against production.
@@ -713,7 +716,7 @@ The page rows (200 for every listed page and the sitemap, the 404 page, no debug
 - Every translation key exists in every catalog.
 - Lighthouse (mobile) on the homepage and one record page: Performance, Accessibility, Best Practices and SEO at 90 or above.
 - `assets_version` bumped and production cache cleared.
-- The site plan in `AGENTS.md` reflects the final state.
+- The site plan in `AGENTS.md` reflects the final state, and `README.md` describes the site (`bolt-readme`, 8.5) — not Bolt's stock skeleton.
 
 ---
 
@@ -752,6 +755,7 @@ The page rows (200 for every listed page and the sitemap, the 404 page, no debug
 | `bolt-disable-api` | 1.3 | 1.3 (configuration), 8.2 (HTTP) | every site (lock-down variant when the API has consumers) |
 | `bolt-code-quality` | 1.4 (setup) | 1.4, 3.2, 8.1, 8.2 | every site |
 | `bolt-testing` | 1.4 (Steps 1, 2, 4), 7.4 (Step 3: the page list) | 1.4 (`--no-run`), 7.4, 8.1, 8.2; against production after 7.5 | every site |
+| `bolt-readme` | 8.5 (last), then with every change the README describes | 8.5, 8.2 | every site |
 | `bolt-htaccess` | 2.1 | 2.1, 8.2 | Apache |
 | `bolt-asset-caching` | 2.2 (Steps 1–4), 4.1 (Step 5 through the master layout, `assets_version` in 4.2 / 7.4) | 2.2, 8.2 | every site |
 | `bolt-security-hardening` | 1.5 (Steps 1–5), 2.3 (Step 6), 7.5 (Step 7), 8.1 (`make audit`) | 1.5 (file sections), 8.2 and against production (live section) | every site |

@@ -125,6 +125,39 @@ final class ProductionSmokeTest extends TestCase
     }
 
     /**
+     * Every link of the homepage to this site (menus, footer, buttons) leads somewhere: 2xx, or a redirect.
+     */
+    public function testHomepageLinksWork(): void
+    {
+        $document = self::document(self::get('/')['body']);
+        self::assertNotNull($document);
+        $hosts = self::ownHosts($document);
+
+        $paths = [];
+        foreach ($document->querySelectorAll('a[href]') as $link) {
+            $href = (string) $link->getAttribute('href');
+            $host = parse_url($href, PHP_URL_HOST);
+            if (is_string($host) && ! in_array($host, $hosts, true)) {
+                continue;
+            }
+            $path = self::sameSitePath((string) preg_replace('/#.*$/', '', $href));
+            if ($path !== null && $path !== '' && ! preg_match('#^/(bolt|_)#', $path)) {
+                $paths[$path] = true;
+            }
+        }
+
+        $broken = [];
+        foreach (array_keys($paths) as $path) {
+            $status = self::get($path)['status'];
+            if ($status < 200 || $status >= 400) {
+                $broken[] = "{$path}: answered {$status}";
+            }
+        }
+
+        self::assertSame([], $broken, "Links on the homepage that lead nowhere (menu.yaml, footer, buttons):\n" . implode("\n", $broken));
+    }
+
+    /**
      * The stylesheets, scripts, preloaded files and icons the homepage links from this site exist.
      */
     public function testHomepageAssetsExist(): void
@@ -132,12 +165,7 @@ final class ProductionSmokeTest extends TestCase
         $document = self::document(self::get('/')['body']);
         self::assertNotNull($document);
 
-        // The site's own hosts: the one under test and the canonical one (absolute URLs of the site's assets).
-        $hosts = [parse_url(ProductionServer::baseUrl(), PHP_URL_HOST)];
-        $canonical = $document->querySelector('link[rel="canonical"]')?->getAttribute('href');
-        if (is_string($canonical)) {
-            $hosts[] = parse_url($canonical, PHP_URL_HOST);
-        }
+        $hosts = self::ownHosts($document);
 
         $urls = [];
         foreach ($document->querySelectorAll('link[rel~="stylesheet"][href], link[rel~="preload"][href], link[rel~="icon"][href], script[src]') as $element) {
@@ -162,6 +190,22 @@ final class ProductionSmokeTest extends TestCase
         }
 
         self::assertSame([], $missing, "Assets the homepage links are missing (build the theme? npm run prod):\n" . implode("\n", $missing));
+    }
+
+    /**
+     * The site's own hosts: the one under test and the canonical one (absolute URLs of the site's pages and assets).
+     *
+     * @return list<string>
+     */
+    private static function ownHosts(\Dom\HTMLDocument $document): array
+    {
+        $hosts = [(string) parse_url(ProductionServer::baseUrl(), PHP_URL_HOST)];
+        $canonical = $document->querySelector('link[rel="canonical"]')?->getAttribute('href');
+        if (is_string($canonical) && is_string(parse_url($canonical, PHP_URL_HOST))) {
+            $hosts[] = (string) parse_url($canonical, PHP_URL_HOST);
+        }
+
+        return $hosts;
     }
 
     /**
@@ -278,6 +322,8 @@ final class ProductionSmokeTest extends TestCase
         if ($url === '' || str_starts_with($url, '//') || str_starts_with($url, 'data:')) {
             return null;
         }
+        // parse_url() replaces some bytes of UTF-8 characters (the × in Bolt's thumbnail URLs): encode them first
+        $url = (string) preg_replace_callback('/[^\x21-\x7E]/', static fn (array $m): string => rawurlencode($m[0]), $url);
         $parts = parse_url($url);
         if ($parts === false || (isset($parts['scheme']) && ! in_array($parts['scheme'], ['http', 'https'], true))) {
             return null;
@@ -300,6 +346,8 @@ final class ProductionSmokeTest extends TestCase
             'http' => ['ignore_errors' => true, 'follow_location' => 0, 'timeout' => 60, 'header' => 'User-Agent: ' . self::USER_AGENT . "\r\nAccept: text/html,*/*\r\n"],
             'ssl' => ['verify_peer' => true],
         ]);
+        // HTTP needs non-ASCII characters percent-encoded (paths from smoke-pages.yaml may carry them)
+        $path = (string) preg_replace_callback('/[^\x21-\x7E]/', static fn (array $m): string => rawurlencode($m[0]), $path);
         $body = @file_get_contents(ProductionServer::baseUrl() . $path, false, $context);
         $raw = http_get_last_response_headers() ?? [];
 

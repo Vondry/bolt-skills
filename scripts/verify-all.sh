@@ -96,6 +96,7 @@ SKILLS=(
     "bolt-auth-screens"        # Phase 6 [branded sign-in screens]
     "bolt-edit-links"          # Phase 6 [last template step]
     "bolt-testing"             # Phase 1 (setup), 7 (page list), 8 (production smoke test)
+    "bolt-readme"              # Phase 8 (last) [the project's README]
     "bolt-add-language"        # Phases 1-7, per secondary locale [multilingual]
 )
 
