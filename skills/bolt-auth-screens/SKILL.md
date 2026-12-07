@@ -233,13 +233,20 @@ These rules are why the templates must not be rewritten per project:
   with a 500 page. `BoltAuthSecuritySubscriber::canSendMail()` treats an unset or empty DSN,
   `null://…` and SMTP on `localhost` / `127.0.0.1` without credentials (the placeholder
   `smtp://localhost` of Symfony's recipe and Bolt's `.env`) as unable to send. Then the login
-  **hides** the link and shows `bolt_auth.reset_unavailable` under the password, and the reset
+  **hides** the link and shows `bolt_auth.reset_unavailable` in its place under the form, and the reset
   routes redirect to the login (bookmarks, old links). Hidden, not disabled with a tooltip: a
   disabled link takes no focus (screen readers never reach its explanation), tooltips don't work on
   touch, and a public page should not say how the server is set up. The editor gets the way that
   works — an administrator sets a new password under Users — and the developer gets the reason from
   `verify.sh`. A host whose local MTA delivers mail uses `sendmail://default`.
 - **One primary button** per screen; „Zapomenuté heslo“ and „Zpět k přihlášení“ are links.
+- **Tab order.** The login goes username → password (→ its reveal button) → remember-me → sign in.
+  „Zapomenuté heslo“ sits under the form in `ba-foot`, after the button (where the reset screens
+  put „Zpět k přihlášení“), never on the password's label row: there it would cost every
+  keyboard sign-in one more Tab. The logo badge links to the homepage like the domain link under
+  the site name, but with `tabindex="-1"` and `aria-hidden="true"` — the domain link is the one
+  the keyboard and screen readers get. `preview.php check` fails when the reset link comes before
+  the button or the badge has no link.
 - **Password fields** are always rendered with `type: 'password', value: ''` (`ba.password()`):
   Bolt's login uses `PasswordWithPreviewType`, which a plain form theme renders as a text input.
 - **Nothing raw, nothing inline.** No `|raw`, no inline `<script>`, no `on…=` handler, no `style=`
@@ -275,7 +282,7 @@ php -S 127.0.0.1:8899 -t public $SKILLS/bolt-auth-screens/scripts/preview.php
 
 | State | What to see |
 | :--- | :--- |
-| Login | panel in the site's colours, badge logo, watermark, Serif site name; form 380 px, centred |
+| Login | panel in the site's colours, badge logo (links to the homepage), watermark, Serif site name; form 380 px, centred, „Zapomenuté heslo“ centred under the button |
 | Login · wrong credentials / after a reset | red alert / green alert under the title |
 | Reset request (+ expired link) | lead directly under the title, centred back link |
 | Link sent | the success alert replaces the form, back link stays |

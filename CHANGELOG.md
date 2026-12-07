@@ -2,6 +2,14 @@
 
 All notable changes to `tomvondracek/bolt-skills`. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+- `bolt-auth-screens`: the logo badge on the brand panel links to the homepage, like the domain link under the site name (mouse and touch only: `tabindex="-1"` and `aria-hidden`, since the domain link already gives keyboard and screen-reader users the same destination). „Zapomenuté heslo“ moved from the password's label row to under the form, after the sign-in button (in `ba-foot`, as „Zpět k přihlášení“ on the reset screens), so tabbing through the login no longer stops at it between the username and the password; without a mailer the `bolt_auth.reset_unavailable` hint takes its place there. `ba.password()` loses its `link` argument (`ba.password(field, label, invalid, autocomplete)`). `preview.php check` (verify.sh section 8) fails when the reset link comes before the button or the badge has no link.
+
+### Migrating a project
+- `bash vendor/tomvondracek/bolt-skills/skills/bolt-auth-screens/scripts/scaffold.sh --update`, then `php bin/console cache:clear`. A project that calls `ba.password()` in its own templates drops the fourth (`link`) argument.
+
 ## 1.24.0 — 2026-12-07
 
 A README that describes the project instead of Bolt's skeleton.
