@@ -2,7 +2,7 @@
 
 All notable changes to `tomvondracek/bolt-skills`. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 1.23.0 — 2026-12-07
 
 A testing skill with a production smoke test, catalogs that only change by hand, record values escaped by Twig itself in attributes, and an `AGENTS.md` that records decisions instead of a change log.
 
