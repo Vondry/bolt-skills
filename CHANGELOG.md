@@ -2,7 +2,7 @@
 
 All notable changes to `tomvondracek/bolt-skills`. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 1.24.0 — 2026-12-07
 
 A README that describes the project instead of Bolt's skeleton.
 
