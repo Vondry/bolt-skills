@@ -42,7 +42,7 @@ echo "=========================================================="
 FAILED=0
 WARNINGS=0
 SECTION=0
-TOTAL_SECTIONS=4
+TOTAL_SECTIONS=5
 
 section() { SECTION=$((SECTION + 1)); echo ""; echo "[$SECTION/$TOTAL_SECTIONS] $1"; }
 pass() { echo "  ✓ $1"; }

@@ -71,6 +71,8 @@ Singletons that serve a dedicated front-end route:
 homepage:
   name: Domovská stránka
   singular_name: Domovská stránka
+  slug: homepage                   # rule 9: without it Bolt uses "domovska-stranka"
+  singular_slug: homepage
   singleton: true
   order: -id                       # <-- MANDATORY
   viewless: false
@@ -80,6 +82,8 @@ homepage:
     <<: [ *common_fields, *seo_field ]
     hero_title:
       type: text
+      allow_html: false   # plain text (rule 7)
+      sanitise: false
       localize: true
       required: true
 ```
@@ -92,12 +96,13 @@ Singletons that only supply data to templates across the site and do NOT have th
 site_settings:
   name: Nastavení webu
   singular_name: Nastavení webu
+  slug: site_settings
+  singular_slug: site_settings
   singleton: true
   order: -id                       # <-- MANDATORY
   viewless: true                   # No standalone public route
   default_status: published        # Automatically published
-  searchable: false
-  locales: [ 'cs', 'en' ]
+  searchable: false                # no locales: every value is the same in all languages (rule 5)
   fields:
     company_name:
       type: text
@@ -128,6 +133,8 @@ Resource ContentTypes store reusable snippets, 404 page content, header teasers,
 blocks:
   name: Bloky
   singular_name: Blok
+  slug: blocks
+  singular_slug: block
   viewless: true
   default_status: published
   searchable: false
@@ -158,7 +165,7 @@ blocks:
 > Official Bolt Documentation: [Transform Bolt 3 repeaters to Bolt 5 sets and collections](https://docs.boltcms.io/5.2/howto/transform-repeaters-to-sets-and-collections)
 
 In Bolt 6 (as since Bolt 5), the legacy `repeater` field type is replaced by two distinct field types:
-* `type: set`: Groups a fixed composite set of fields together under one parent key (e.g., a button with `label` and `href`).
+* `type: set`: Groups a fixed composite set of fields together under one parent key (e.g., a button with `button_label` and `button_href`).
 * `type: collection`: Allows editors to add, reorder, and remove multiple items (e.g., list of FAQ items, slides, features).
 
 ```yaml
@@ -170,12 +177,14 @@ buttons:
     button:
       type: set
       fields:
-        label:
+        button_label:         # not `label`: reserved inside a set (rule 8)
           type: text
           label: "Text tlačítka"
+          allow_html: false   # plain text (rule 7)
+          sanitise: false
           localize: true
           required: true
-        href:
+        button_href:
           type: text
           label: "Odkaz / URL"
           allow_html: false   # plain text (rule 7)
@@ -273,6 +282,7 @@ title:
   type: text
   allow_html: false   # a plain string: Twig escapes it wherever it is printed
   sanitise: false     # nothing to clean: no markup ever reaches the page
+  localize: true
 sponsor_url:
   type: text
   allow_html: false
@@ -352,6 +362,7 @@ sluzby:
 # ✅ CORRECT — English identifiers, Czech labels and URL
 services_page:
   name: Služby                    # admin label (Czech)
+  singular_name: Služby
   slug: sluzby                    # public URL /sluzby (Czech)
   record_template: pages/services_page/services_page.twig
   fields:
@@ -442,7 +453,7 @@ php vendor/tomvondracek/bolt-skills/skills/bolt-build/scripts/config-notices.php
 # exit 0: clean · exit 1: notices to resolve · exit 2: could not run
 ```
 
-`scripts/verify.sh` runs it as its fourth section. Renaming a field after content exists loses that field's values (Bolt stores fields by name), so this check belongs before content entry, not after.
+`scripts/verify.sh` runs it as its last section. Renaming a field after content exists loses that field's values (Bolt stores fields by name), so this check belongs before content entry, not after.
 
 ---
 
@@ -476,105 +487,4 @@ The rules are checked by `scripts/check-contenttypes.php` on the parsed YAML (me
 
 ## Complete Reference Template
 
-Here is a complete, production-ready blueprint demonstrating all rules together:
-
-```yaml
-# config/bolt/contenttypes.yaml
-
-__nodes:
-  common_fields: &common_fields
-    title:
-      type: text
-      group: meta
-      label: "Název"
-      allow_html: false   # plain text (rule 7)
-      sanitise: false
-      localize: true
-      required: true
-    slug:
-      type: slug
-      uses: [ title ]
-      group: meta
-
-  seo_field: &seo_field
-    seo:
-      type: seo
-      group: seo
-      localize: true
-
-# 1. Routable Singleton
-homepage:
-  name: Domovská stránka
-  singular_name: Domovská stránka
-  singleton: true
-  order: -id
-  viewless: false
-  record_template: index.twig
-  locales: [ 'cs', 'en' ]
-  fields:
-    <<: [ *common_fields, *seo_field ]
-    hero_title:
-      type: text
-      localize: true
-      required: true
-    hero_intro:
-      type: redactor
-      sanitise: true
-      localize: true
-
-# 2. Viewless Settings Singleton
-settings:
-  name: Nastavení webu
-  singular_name: Nastavení webu
-  singleton: true
-  order: -id
-  viewless: true
-  default_status: published
-  searchable: false
-  locales: [ 'cs', 'en' ]
-  fields:
-    phone:
-      type: text
-      allow_html: false
-      sanitise: false
-    email:
-      type: email
-
-# 3. Viewless Reusable Blocks
-blocks:
-  name: Bloky
-  singular_name: Blok
-  viewless: true
-  default_status: published
-  searchable: false
-  show_on_dashboard: false
-  locales: [ 'cs', 'en' ]
-  fields:
-    <<: [ *common_fields ]
-    content:
-      type: redactor
-      sanitise: true
-      localize: true
-
-# 4. Standard Routable Articles with Redactor & Article
-articles:
-  name: Články
-  singular_name: Článek
-  locales: [ 'cs', 'en' ]
-  listing_template: pages/articles/articles.twig          # pages/<name>/<name>.twig (Integration Contract)
-  record_template: pages/articles/articles.record.twig   # pages/<name>/<name>.record.twig
-  order: -createdAt
-  fields:
-    <<: [ *common_fields, *seo_field ]
-    teaser:
-      type: redactor
-      sanitise: true
-      label: "Perex článku"
-      localize: true
-    body:
-      type: article
-      sanitise: true
-      label: "Obsah článku"
-      localize: true
-      required: true
-```
+[`examples/contenttypes.yaml`](examples/contenttypes.yaml) shows all rules together: shared field nodes, a routable singleton (homepage), a viewless settings singleton, reusable blocks and articles with Redactor and Article fields. It passes this skill's own verification, and `tests/contenttype-examples.php` in the bolt-skills repository keeps it (and every example in this file) that way.
