@@ -335,7 +335,7 @@ Without trackers and embeds the banner checks are skipped and the privacy page i
   | :--- | :--- |
   | Default-locale pages without a prefix (`/`, `/o-nas/…`, the policy, search, 404, sitemap, `llms.txt`) | no |
   | Every `/<locale>/…` page — and an explicit `/<default>/…` such as `/cs/…` | yes |
-  | Any URL with `?_locale=xx` (any value; an unknown one redirects to the default locale) | yes |
+  | Any URL with `?_locale=xx` of a locale in `app_locales` (an unknown one is dropped by `LocaleGuardSubscriber`, `bolt-runtime-extensions`; without it, any value) | yes |
   | A record under `/<locale>/…` that its ContentType's `locales` lack (redirect to the default locale) | yes |
   | `/<locale>/…` that matches no route (`/en/neexistuje`, `/de/` without `de` in `app_locales`) | no |
   | `/bolt/login` and the admin | yes (editors only) |

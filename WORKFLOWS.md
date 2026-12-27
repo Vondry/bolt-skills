@@ -426,8 +426,9 @@ Verifications 2.1 and 2.2 pass; `bolt-security-hardening` reports the baseline C
   - `LocaleLinkExtension` — `locale_link(path)`: prefixes internal links with the current locale (default locale stays unprefixed), keeps query strings and hashes, leaves external URLs and pure `#fragments` untouched.
   - `ImageDimensionsExtension` — `image_dimensions(url)`: cached disk probe (Symfony cache, invalidated by file `mtime`) that gives PhotoSwipe 5 the intrinsic width and height of images without a media-library entry.
   - `FileSizeExtension` — `|file_size` and `|format_file_size`: human-readable sizes for catalogs and download links.
-- Existing `src/*Extension.php` files are kept unless `--force` is given.
-- Keep `LocaleLinkExtension` on every site. Keep `ImageDimensionsExtension` **[if gallery/lightbox]** and `FileSizeExtension` **[if downloads]**; removing an unused one makes the verification report a warning, which is listed as expected in the site plan.
+  - `LocaleGuardSubscriber` — lets only `app_locales` through to Bolt, which otherwise takes any `?_locale=` value (`/search?_locale=/x` answers 500 to anyone).
+- Existing files are kept unless `--force` is given.
+- Keep `LocaleLinkExtension` and `LocaleGuardSubscriber` on every site. Keep `ImageDimensionsExtension` **[if gallery/lightbox]** and `FileSizeExtension` **[if downloads]**; removing an unused one makes the verification report a warning, which is listed as expected in the site plan.
 - The scaffold adds `app_locales: cs|en` only when the parameter is missing; 1.2 already set it.
 - `php bin/console cache:clear`
 - *Verify:* `bash $SKILLS/bolt-runtime-extensions/scripts/verify.sh`, then `make cscheck` (lints the new files in `src/`).
@@ -762,7 +763,7 @@ Last, when everything else passes: replace Bolt's stock `README.md` with one abo
 | `bolt-performance` | 6.7 | 6.7, 8.2 | optional — pages with a high query count |
 | `bolt-map` | 6.8 | 6.8, 8.2 | sites that show a location map |
 | `bolt-extension-setup` | 3.1 (Part A), 5.2, 6.2 (Part B) | 6.2, 8.2 | every site |
-| `bolt-runtime-extensions` | 3.2 | 3.2, 8.2 | `LocaleLinkExtension` everywhere; the others per features |
+| `bolt-runtime-extensions` | 3.2 | 3.2, 8.2 | `LocaleLinkExtension` and `LocaleGuardSubscriber` everywhere; the others per features |
 | `bolt-theme-init` | 4.1, 4.2, 4.5 | Gate 4, 8.2 | every site |
 | `bolt-menu` | 4.3 (templates), 5.4 (`menu.yaml`) | 5.4, 8.2 | every site |
 | `bolt-tailwind-theme` | 4.4 | Gate 4, 8.2 | every site |

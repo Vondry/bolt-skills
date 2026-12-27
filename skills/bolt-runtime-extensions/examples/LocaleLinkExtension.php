@@ -61,6 +61,11 @@ class LocaleLinkExtension extends AbstractExtension
 
         $request = $this->requestStack->getCurrentRequest();
         $locale = $request?->getLocale() ?: $this->defaultLocale;
+        // Bolt takes any ?_locale= value as the locale: "/example.com" would turn every link of the
+        // page into "//example.com/…". Only the site's own locales become a prefix.
+        if (! in_array($locale, explode('|', $this->appLocales), true)) {
+            $locale = $this->defaultLocale;
+        }
 
         $stripped = $this->stripLocale($path);
 

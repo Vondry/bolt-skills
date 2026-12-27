@@ -5,15 +5,17 @@ description: >-
   Twig extensions under src/ in Bolt CMS. Deploys App\LocaleLinkExtension for automatic
   multi-language URL prefixing (locale_link), App\ImageDimensionsExtension for cached
   disk image resolution needed by PhotoSwipe (image_dimensions), and App\FileSizeExtension
-  for human-readable download sizes (file_size, format_file_size), wired through
-  #[Autowire] attributes with no service definitions in config/services.yaml.
+  for human-readable download sizes (file_size, format_file_size), and
+  App\LocaleGuardSubscriber, which stops unknown ?_locale= values that Bolt accepts
+  (HTTP 500 for any visitor), all wired through #[Autowire] attributes with no service
+  definitions in config/services.yaml.
 ---
 
 # Bolt CMS Runtime PHP Twig Extensions
 
 While Bolt CMS provides powerful built-in Twig filters, real-world production projects require specialized runtime PHP extensions to handle multi-language URL routing, client-side lightbox animations, and file size formatting.
 
-This skill standardizes the three battle-tested PHP extensions shared across production Bolt CMS repositories.
+This skill standardizes the three battle-tested PHP extensions shared across production Bolt CMS repositories, and one event subscriber that guards the locale they rely on.
 
 ---
 
@@ -23,7 +25,8 @@ This skill standardizes the three battle-tested PHP extensions shared across pro
 src/
 ├── LocaleLinkExtension.php      # Function: locale_link(path)
 ├── ImageDimensionsExtension.php # Function: image_dimensions(imageUrl) [Cached]
-└── FileSizeExtension.php        # Filters:  file_size(path), format_file_size(bytes)
+├── FileSizeExtension.php        # Filters:  file_size(path), format_file_size(bytes)
+└── LocaleGuardSubscriber.php    # Request listener: only app_locales reach Bolt
 ```
 
 | Extension | Twig Interface | Problem Solved |
@@ -31,6 +34,7 @@ src/
 | **`LocaleLinkExtension`** | `locale_link(path)` | **Multi-language link retention.** Automatically prefixes `/en` (or current locale) to internal links when viewing translated pages, while leaving default locale links clean (`/`). Prevents navigation from kicking users back to the default language. |
 | **`ImageDimensionsExtension`** | `image_dimensions(imageUrl)` | **PhotoSwipe layout collapse.** PhotoSwipe 5 requires intrinsic `data-pswp-width` and `data-pswp-height` *before* opening slides. Bolt-managed images carry their dimensions in the media library (`image\|media` — read those first); static assets and images without a media entry lack them, so this extension reads disk headers, caches them via Symfony `CacheInterface`, and invalidates on file `mtime`. |
 | **`FileSizeExtension`** | `|file_size`, `|format_file_size` | **Human-readable downloads.** Converts disk paths or file attachments into human-friendly strings (e.g. `2.45 MB`, `450 kB`, `0 B`) for PDF brochures, manuals, and catalogs. |
+| **`LocaleGuardSubscriber`** | — | **Unvalidated locale.** Bolt takes any `?_locale=` value as the locale: `/search?_locale=/x` answers 500 to anyone, and invented locales fill the cache. |
 
 ---
 
@@ -103,6 +107,11 @@ class LocaleLinkExtension extends AbstractExtension
 
         $request = $this->requestStack->getCurrentRequest();
         $locale = $request?->getLocale() ?: $this->defaultLocale;
+        // Bolt takes any ?_locale= value as the locale: "/example.com" would turn every link of the
+        // page into "//example.com/…". Only the site's own locales become a prefix.
+        if (! in_array($locale, explode('|', $this->appLocales), true)) {
+            $locale = $this->defaultLocale;
+        }
 
         $stripped = $this->stripLocale($path);
 
@@ -382,9 +391,85 @@ class FileSizeExtension extends AbstractExtension
 
 ---
 
+### D. `src/LocaleGuardSubscriber.php`
+Bolt's `LocaleSubscriber` sets the request's locale from `?_locale=` without checking it, and `/{_locale}/search` is the one frontend route without a `%app_locales%` requirement (bolt/core 6.1.10). Homepage, listing and record pages redirect an unknown locale to the default one; the search page and every static page (`TemplateController`) render with it. Tested on a scaffolded site:
+
+| Request | Without the guard | With it |
+| :--- | :--- | :--- |
+| `/search?_locale=/x` | **500** — the menu's cache key must not contain `/` | 200, default locale |
+| `/search?_locale=zz` | 200, but two more cache entries per invented value (menus; also every `{% cache %}` fragment) | 200, default locale |
+| `/qq/search` | 200 | 404 |
+| `/<missing page>?_locale=/x` | **500** instead of the 404 page | 404 |
+| `/en/search`, `/search?_locale=en` | 200, English | 200, English |
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace App;
+
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\HttpKernel\Event\RequestEvent;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\HttpKernel\KernelEvents;
+
+/**
+ * Lets only the site's own locales through to Bolt.
+ *
+ * Bolt's LocaleSubscriber takes any `?_locale=` value as the request's locale, and the search route
+ * accepts any `/{_locale}/search`. The value reaches cache keys and links: `/search?_locale=/x`
+ * answers 500 (the menu's cache key must not contain "/"), and every invented locale adds
+ * its own copies of the cached menu and fragments.
+ *
+ * An unknown `?_locale=` is dropped, so the page renders in its own locale; an unknown locale in
+ * the path is a 404. Remove the class once a bolt/core release validates the locale itself.
+ */
+final class LocaleGuardSubscriber implements EventSubscriberInterface
+{
+    public function __construct(
+        #[Autowire('%app_locales%')]
+        private readonly string $appLocales, // e.g. "cs|en"
+    ) {
+    }
+
+    public static function getSubscribedEvents(): array
+    {
+        // After the router (32) has set the route's _locale, before Bolt's LocaleSubscriber (20).
+        return [
+            KernelEvents::REQUEST => ['onRequest', 25],
+        ];
+    }
+
+    /**
+     * Also runs on sub-requests: the error page is one, and it keeps the query string.
+     */
+    public function onRequest(RequestEvent $event): void
+    {
+        $request = $event->getRequest();
+        $locales = explode('|', $this->appLocales);
+
+        // all() instead of get(): ?_locale[]=x is an array.
+        if ($request->query->has('_locale') && ! in_array($request->query->all()['_locale'], $locales, true)) {
+            $request->query->remove('_locale');
+        }
+
+        $locale = $request->attributes->get('_locale');
+        if ($locale !== null && ! in_array($locale, $locales, true)) {
+            throw new NotFoundHttpException('Unknown locale in the URL.');
+        }
+    }
+}
+```
+
+The class belongs on **every** site, single-language ones included. Remove it once a bolt/core release validates the locale itself; `verify.sh` step 2 then has to go with it.
+
+---
+
 ## 3. Dependency Injection Configuration (`config/services.yaml`)
 
-Nothing to add. Bolt's stock `config/services.yaml` registers every class in `src/` with autowiring and autoconfiguration (`App\: resource: '../src/*'`), which tags the three classes as Twig extensions. Their scalar arguments come from `#[Autowire]` attributes in the constructors (`%app_locales%`, `%locale%`, `%kernel.project_dir%`), so the classes work in any project without bindings — see [`examples/services_snippet.yaml`](examples/services_snippet.yaml).
+Nothing to add. Bolt's stock `config/services.yaml` registers every class in `src/` with autowiring and autoconfiguration (`App\: resource: '../src/*'`), which tags the three extensions for Twig and the subscriber for the event dispatcher. Their scalar arguments come from `#[Autowire]` attributes in the constructors (`%app_locales%`, `%locale%`, `%kernel.project_dir%`), so the classes work in any project without bindings — see [`examples/services_snippet.yaml`](examples/services_snippet.yaml).
 
 Older projects define `App\LocaleLinkExtension` explicitly with `arguments` and a `twig.extension` tag. Once the class has the `#[Autowire]` attributes (an audit or `scaffold.sh --force` copies `examples/LocaleLinkExtension.php` over it), that definition only duplicates them: remove it. `verify.sh` warns while both are present.
 
@@ -442,11 +527,11 @@ Pass the field's `path` (the public URL such as `/files/2026-01/catalog.pdf`); t
 ## 5. Automated Scaffolding & Verification Runbook
 
 ### Automatic Installation
-To deploy all three extensions in one command (it adds the `app_locales` parameter to `config/services.yaml` when missing, and no service definitions):
+To deploy the three extensions and the locale guard in one command (it adds the `app_locales` parameter to `config/services.yaml` when missing, and no service definitions):
 ```bash
 ./skills/bolt-runtime-extensions/scripts/scaffold.sh [project-root] [--force]
 ```
-Existing `src/*Extension.php` files are kept unless `--force` is given. `LocaleLinkExtension` is needed on every site (the menu, template and cookie-banner examples call `locale_link()`); remove `ImageDimensionsExtension` / `FileSizeExtension` when the site has no galleries / downloads (the verification then reports a warning, which the site plan lists as expected).
+Existing files are kept unless `--force` is given. `LocaleLinkExtension` (the menu, template and cookie-banner examples call `locale_link()`) and `LocaleGuardSubscriber` are needed on every site; remove `ImageDimensionsExtension` / `FileSizeExtension` when the site has no galleries / downloads (the verification then reports a warning, which the site plan lists as expected).
 
 ### Verification Script
 Run the automated test suite from the project root:
@@ -455,11 +540,12 @@ Run the automated test suite from the project root:
 ```
 
 The script verifies:
-1. `src/LocaleLinkExtension.php` exists, passes PHP syntax check (`php -l`), and provides `locale_link` — and, with `vendor/` installed, behaves safely: `javascript:` / `data:` URLs (also mixed case or with a tab inside the scheme) become `#`, and `/page?a=1#x` keeps its query string and hash under the `/en` prefix. An older copy without the safe-scheme filter fails here; replace it with `examples/LocaleLinkExtension.php`.
-2. `src/ImageDimensionsExtension.php` exists, provides `image_dimensions`, and integrates with `CacheInterface`.
-3. `src/FileSizeExtension.php` exists and provides `file_size` and `format_file_size`.
-4. `LocaleLinkExtension` gets `$appLocales` (from its `#[Autowire]` attributes, or in older projects from an explicit definition in `config/services.yaml`) and the `app_locales` parameter exists. Warns when the class has the attributes and `services.yaml` still defines the service.
-5. Symfony container compiles (`bin/console lint:container`) and all functions/filters appear in `bin/console debug:twig`.
+1. `src/LocaleLinkExtension.php` exists, passes PHP syntax check (`php -l`), and provides `locale_link` — and, with `vendor/` installed, behaves safely: `javascript:` / `data:` URLs (also mixed case or with a tab inside the scheme) become `#`, `/page?a=1#x` keeps its query string and hash under the `/en` prefix, and a locale outside `app_locales` never becomes a prefix. An older copy without these checks fails here; replace it with `examples/LocaleLinkExtension.php`.
+2. `src/LocaleGuardSubscriber.php` exists and, with `vendor/` installed, drops an unknown `?_locale=`, keeps a known one and answers 404 to an unknown locale in the path (section 2 D).
+3. `src/ImageDimensionsExtension.php` exists, provides `image_dimensions`, and integrates with `CacheInterface`.
+4. `src/FileSizeExtension.php` exists and provides `file_size` and `format_file_size`.
+5. `LocaleLinkExtension` gets `$appLocales` (from its `#[Autowire]` attributes, or in older projects from an explicit definition in `config/services.yaml`) and the `app_locales` parameter exists. Warns when the class has the attributes and `services.yaml` still defines the service.
+6. Symfony container compiles (`bin/console lint:container`), all functions/filters appear in `bin/console debug:twig` and the guard listens to `kernel.request`.
 
 ---
 
