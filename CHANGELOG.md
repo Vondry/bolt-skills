@@ -12,6 +12,9 @@ All notable changes to `tomvondracek/bolt-skills`. Versions follow [Semantic Ver
 ### Added
 - `bolt-tailwind-theme`: `scripts/check-contrast.php` computes the WCAG contrast of the colour tokens (hex, `rgb()`, `oklch()`); `verify.sh` step 6 fails on text below 4.5:1 and warns about focus rings, field borders and the accent as text.
 
+### Changed
+- Shorter `SKILL.md` files: code that repeated a file of `examples/` is replaced by a link to it (`bolt-theme-templates`, `bolt-menu`, `bolt-runtime-extensions`, `bolt-code-quality`, `bolt-tailwind-theme`, `bolt-theme-init`, `bolt-extension-setup`, `bolt-helper-pages`, `bolt-contenttypes` — about 2,500 lines). The copies had drifted: the documented stock badge printed its count without `|e`, the product breadcrumb had a fixed `/produkty`. Every `SKILL.md` is now at most 500 lines.
+
 ### Fixed
 - `bolt-auth-screens`: on a project without `symfony/lock` — a stock `bolt/project` has none — the scaffold wrote rate limiters that stop the container from compiling, so every page and `bin/console` failed. The full workflow hid it, because the request analytics extension installs the package. `scaffold.sh` now checks for `symfony/rate-limiter` and `symfony/lock` first and changes nothing until they are installed; `verify.sh` names the missing package.
 - `bolt-legal-cz`: the check of the „Odstoupit od smlouvy“ control (mandatory from 1. 1. 2027) passed when the link led to a 404, because the footer partial prints the link for any `withdrawal_url`. `check-site.php` now follows the control and fails when its page does not answer 200 or holds no withdrawal form (a newsletter form does not count) and when it only opens an e-mail; a missing „Potvrdit odstoupení od smlouvy“ button is a warning.

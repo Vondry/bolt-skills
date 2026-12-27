@@ -106,6 +106,9 @@ __nodes:
 homepage:
   name: Domovská stránka
   singular_name: Domovská stránka
+  slug: homepage            # bolt-contenttypes rule 9
+  singular_slug: homepage
+  locales: [ 'cs', 'en' ]
   singleton: true
   order: -id
   fields:
@@ -114,6 +117,9 @@ homepage:
 articles:
   name: Články
   singular_name: Článek
+  slug: articles
+  singular_slug: article
+  locales: [ 'cs', 'en' ]
   fields:
     <<: [ *common_fields, *seo_field ]
 ```
@@ -222,29 +228,7 @@ This generates:
 ### 2.3 Configure the Extension
 Replace the generated `config/extensions/tomvondracek-sitemap.yaml` with `examples/tomvondracek-sitemap.yaml`. The defaults are right for most sites, and the example documents every key a project usually sets:
 
-```yaml
-# config/extensions/tomvondracek-sitemap.yaml
-listings: true                # listing pages of ContentTypes that show published records
-exclude_contenttypes: []      # ContentTypes whose records are left out (their listing stays)
-exclude_listings: []          # ContentTypes whose listing page is left out
-taxonomies: []                # e.g. [categories, tags]
-
-# Static pages (section 2.4): every TemplateController route without parameters.
-static_routes: true
-exclude_static_routes: []     # route names, e.g. [thank_you, thank_you_locale]
-static_route_lastmod: {}      # route name => date of the page's last content change
-
-images:
-  enabled: true
-  fields: {}                  # ContentType => image/imagelist fields; default: the record's first image
-
-seo:
-  respect_noindex: true       # leave out pages bolt-seo marks noindex or canonicalizes elsewhere
-
-human_view:
-  stylesheet: false           # browsers show the raw XML; true = styled list (/sitemap.css)
-  script: false               # true = table with links (/sitemap-ui.js)
-```
+→ [`examples/tomvondracek-sitemap.yaml`](examples/tomvondracek-sitemap.yaml): listings, excluded ContentTypes, taxonomies, static routes and their `lastmod`, image fields, `respect_noindex` and the human view.
 
 * **Images:** set `images.fields.<contenttype>` when the first image is not the one that represents the page. A decorative badge or icon is a bad pick; use `homepage: []` to list none, or `products: [image, gallery]` to list a gallery.
 * **`exclude_contenttypes` / `exclude_listings`:** use them only for pages that exist but should not be in search, such as internal listings. Viewless ContentTypes, `viewless_listing: true` and `hide_listing_from_xml_sitemap: true` are already honoured.
@@ -328,8 +312,7 @@ max_age: 3600
 ```
 
 ### 3.4 Create `llms.txt.twig` in the Theme Extensions Folder
-Place the template in the theme's extensions folder:
-`public/theme/<themename>/extensions/llms.txt.twig`.
+The template belongs in `public/theme/<themename>/extensions/llms.txt.twig`.
 
 ### 3.5 Specification Formatting Guidelines ([llmstxt.org](https://llmstxt.org/))
 > [!IMPORTANT]
@@ -342,88 +325,9 @@ Place the template in the theme's extensions folder:
 > 6. **Twig Autoescaping:** The `.txt.twig` extension switches autoescaping off. Always run CMS values through the extension's provided filters: `|html_to_text`, `|markdown_label`, and `|markdown_url`.
 
 ### 3.6 Production Template Blueprint
-The template below uses the field names of the `bolt-contenttypes` blueprint (`homepage.hero_title`, `homepage.hero_intro`, `settings.email`, `settings.phone`, `articles.teaser`) with `theme.yaml` contact fallbacks; map them to the site's ContentTypes. The extension's own generic template (`vendor/tomvondracek/bolt-llms-txt/templates/llms.txt.twig`) lists every listable ContentType automatically and is a good reference for larger sites.
-```twig
-{# public/theme/<themename>/extensions/llms.txt.twig #}
-{#- llms.txt (https://llmstxt.org) — served at /llms.txt by tomvondracek/bolt-llms-txt
-    Placed in: public/theme/<theme_name>/extensions/llms.txt.twig
+The template uses the field names of the `bolt-contenttypes` blueprint (`homepage.hero_title`, `homepage.hero_intro`, `settings.email`, `settings.phone`, `articles.teaser`) with `theme.yaml` contact fallbacks; map them to the site's ContentTypes. The extension's own generic template (`vendor/tomvondracek/bolt-llms-txt/templates/llms.txt.twig`) lists every listable ContentType automatically and is a good reference for larger sites.
 
-    Layout follows the llmstxt.org specification:
-    1. H1 title (# Sitename)
-    2. A single-line blockquote (> Summary)
-    3. Markdown body describing the project, services, and contacts (NO H2/H3 headings here)
-    4. H2 sections (## Section Name) containing ONLY bullet items in "- [Title](URL): Description" format.
-       The reference parser fails on any other line inside an H2 section.
-    5. An optional ## Optional section for secondary resources and sitemap.
-
-    Field names match the bolt-contenttypes blueprint: `homepage` singleton (hero_title,
-    hero_intro), `settings` singleton (email, phone) and `articles` (teaser). Contact
-    fallbacks come from theme.yaml (contact.*). Adapt the names to the site's ContentTypes.
-
-    Autoescaping is off for .txt templates; every CMS value goes through html_to_text,
-    markdown_label or markdown_url. Variables: today (Y-m-d), now, baseUrl, locale.
--#}
-{%- autoescape false -%}
-{#- setcontent throws for an unknown ContentType: query only the ones the site defines. -#}
-{%- set homepage = null -%}
-{%- set settings = null -%}
-{%- set articles = [] -%}
-{%- if config.get('contenttypes/homepage') -%}{%- setcontent homepage = 'homepage' -%}{%- endif -%}
-{%- if config.get('contenttypes/settings') -%}{%- setcontent settings = 'settings' -%}{%- endif -%}
-{#- `page 1`, so `?page=` in the URL can never select another page of records. -#}
-{%- if config.get('contenttypes/articles') -%}{%- setcontent articles = 'articles' limit 50 page 1 -%}{%- endif -%}
-{#- `??` keeps the template working when a singleton record does not exist yet. -#}
-{%- set email = (settings.email ?? '')|default(config.get('theme/contact/email')) -%}
-{%- set phone = (settings.phone ?? '')|default(config.get('theme/contact/phone')) -%}
-{%- set hero_title = homepage.hero_title ?? '' -%}
-{%- set hero_intro = homepage.hero_intro ?? '' -%}
-{%- set address = config.get('theme/contact/address') -%}
-
-{%- set summary = (hero_intro|default(hero_title)|default(config.get('general/payoff')))|html_to_text(200) -%}
-
-# {{ config.get('general/sitename')|html_to_text }}
-
-{% if summary is not empty %}
-> {{ summary }}
-
-{% endif %}
-This file is generated from the website's content management system; the facts below are what the website showed on {{ today }}.
-
-{% if hero_title is not empty %}
-**About:**
-- {{ hero_title|html_to_text }}
-{% endif %}
-
-{% if email or phone or address %}
-**Contact:**
-{% if email %}
-- Email: {{ email|html_to_text }}
-{% endif %}
-{% if phone %}
-- Phone: {{ phone|html_to_text }}
-{% endif %}
-{% if address %}
-- Address: {{ address|html_to_text }}
-{% endif %}
-{% endif %}
-
-## Website pages
-
-- [Homepage]({{ baseUrl }}/): the website's main page.
-
-{% if articles is not empty %}
-## Articles
-
-{% for article in articles %}
-- [{{ article|title|markdown_label }}]({{ article|link(true)|markdown_url }}){{ article.teaser is defined and article.teaser is not empty ? ': ' ~ article.teaser|html_to_text(200) }}
-{% endfor %}
-
-{% endif %}
-## Optional
-
-- [Sitemap]({{ baseUrl }}/sitemap.xml): XML sitemap of all published pages.
-{% endautoescape %}
-```
+→ [`examples/llms.txt.twig`](examples/llms.txt.twig)
 
 ---
 
