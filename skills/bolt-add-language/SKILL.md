@@ -75,6 +75,12 @@ entries:
   name: Entries
   singular_name: Entry
   locales: [ 'cs', 'en', 'de' ]            # Add target code here
+  fields:
+    title:
+      type: text
+      allow_html: false
+      sanitise: false
+      localize: true
 ```
 
 ### Verification Command:
