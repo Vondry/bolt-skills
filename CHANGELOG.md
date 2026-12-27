@@ -2,6 +2,14 @@
 
 All notable changes to `tomvondracek/bolt-skills`. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Security
+- `bolt-htaccess`: the upload sandbox could be switched off from the URL. `/files/x.svg?a=.pdf` and `/%74humbs/…/x.svg` were served without the `sandbox` policy, because the condition read `%{THE_REQUEST}`, whose query string and percent-encoding belong to the visitor — an SVG with scripts in `files/` ran on the site's origin. The policy now tests the file on disk, and a `BOLT_THUMB` rewrite mark covers thumbnails Bolt renders through PHP. `verify.sh` fails on the old condition and requests both URLs live (Pitfall 12).
+
+### Migrating a project
+- `public/.htaccess`: replace the sandbox `<If>` with the two `Header` lines and the `RewriteRule ^thumbs/ - [E=BOLT_THUMB:1]` rule of `skills/bolt-htaccess/examples/public.htaccess`, upload the file, then `BOLT_BASE_URL=https://… bash vendor/tomvondracek/bolt-skills/skills/bolt-htaccess/scripts/verify.sh`.
+
 ## 1.25.0 — 2026-12-07
 
 A clickable logo on the sign-in screens and a login form that tabs straight from the password to the button.

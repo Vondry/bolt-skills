@@ -164,6 +164,9 @@ In `public/.htaccess`, inside `<IfModule mod_rewrite.c>` directly after `Rewrite
     # files/ (uploads) and thumbs/ (thumbnails): only the file types an upload may have.
     RewriteCond $0 !\.(avif|gif|ico|jpe?g|png|svg|tiff?|webp|pdf|txt|docx?|xlsx?|pptx?|epub|zip|tgz|mp3|ogg|wav|m4a|mp4|m4v|ogv|webm|wmv|avi)$ [NC]
     RewriteRule ^(files|thumbs)/.* - [F,L]
+
+    # Mark thumbnails for the sandbox policy of Step 4 (a missing one is answered by index.php).
+    RewriteRule ^thumbs/ - [E=BOLT_THUMB:1]
 ```
 
 | Folder | Served | Everything else |
@@ -230,19 +233,22 @@ Pages rendered by Symfony get `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `
         Header always set Referrer-Policy "strict-origin-when-cross-origin"
     </If>
 
-    # Uploads and thumbnails never run scripts — not even an HTML or SVG file opened directly, and
-    # not a thumbnail Bolt answers from PHP (an SVG "thumbnail" is the uploaded file itself).
+    # Uploads and thumbnails never run scripts — not even an HTML or SVG file opened directly.
     # PDFs are left out: Chrome refuses to show a PDF under a sandbox policy.
-    <If "(%{REQUEST_FILENAME} =~ m#/public/(files|thumbs)/# || %{THE_REQUEST} =~ m#^\S+\s(/public)?/thumbs/#) && %{REQUEST_FILENAME} !~ m#\.pdf$#i && %{THE_REQUEST} !~ m#\.pdf[?\s]#i">
+    <If "%{REQUEST_FILENAME} =~ m#/public/(files|thumbs)/# && %{REQUEST_FILENAME} !~ m#\.pdf$#i">
         Header always set Content-Security-Policy "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; sandbox"
     </If>
+    # Thumbnails Bolt answers from PHP (an SVG "thumbnail" is the uploaded file itself), marked by
+    # the RewriteRule of Step 2.
+    Header always set Content-Security-Policy "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; sandbox" env=REDIRECT_BOLT_THUMB
 </IfModule>
 ```
 
 * **HSTS** comes from Apache, not from nelmio's `forced_ssl` (which loops behind TLS proxies). Start with `max-age=31536000`; add `includeSubDomains` / `preload` only when every subdomain serves HTTPS.
 * **Sandboxed uploads:** with `sandbox`, an SVG or HTML file opened directly has no origin and cannot run scripts — it cannot touch the admin session even if a malicious file got into `files/`. Images embedded with `<img>` are unaffected.
 * **Why the conditions test `REQUEST_FILENAME`:** after the root `.htaccess` rewrite, Apache's `REQUEST_URI` is `/public/files/…`, so `^/files/` would never match; the file path on disk works with both document-root layouts. PHP responses (`index.php`) are skipped so their nelmio headers are not sent twice.
-* **Thumbnails answered by PHP:** a thumbnail that is not on disk — in Bolt 6 that is every thumbnail (`bolt-asset-caching`, the save-path limitation) — is rendered by Bolt's `ImageController`, so `REQUEST_FILENAME` is `index.php` and the file condition misses it. For an SVG, Bolt returns the uploaded file itself as `image/svg+xml`, scripts included, with only nelmio's baseline CSP (no `script-src`): `/thumbs/<any size>/<file>.svg` would run an SVG's scripts on the site's origin. `%{THE_REQUEST}` (the request line as sent, unchanged by internal rewrites) catches those responses too, so the sandbox covers every thumbnail. Raster thumbnails render as before; the page's own responses are not affected.
+* **Thumbnails answered by PHP:** a thumbnail that is not on disk — in Bolt 6 that is every thumbnail (`bolt-asset-caching`, the save-path limitation) — is rendered by Bolt's `ImageController`, so `REQUEST_FILENAME` is `index.php` and the file condition misses it. For an SVG, Bolt returns the uploaded file itself as `image/svg+xml`, scripts included, with only nelmio's baseline CSP (no `script-src`): `/thumbs/<any size>/<file>.svg` would run an SVG's scripts on the site's origin. `RewriteRule ^thumbs/ - [E=BOLT_THUMB:1]` marks those requests on the decoded path, and the second `Header` line sends the policy when the mark is set. Raster thumbnails render as before; the page's own responses are not affected.
+* **Never decide the sandbox from `%{THE_REQUEST}`.** It is the request line as the visitor typed it: the query string and the percent-encoding are theirs to choose. Older versions of this template exempted PDFs with `%{THE_REQUEST} !~ m#\.pdf[?\s]#i` and recognised thumbnails with `m#^\S+\s(/public)?/thumbs/#`, so `/files/evil.svg?a=.pdf` and `/%74humbs/1x1/evil.svg` were served without the policy (Pitfall 12).
 * Needs `mod_headers` (enabled on practically every host); without it the block is skipped.
 
 ---
@@ -329,8 +335,8 @@ The script performs:
 - **Public `.htaccess` Check:** Confirms `AddDefaultCharset UTF-8`, the front controller rules and the `%{THE_REQUEST}` redirects of `/index.php/…` (Pitfall 10).
 - **Allowlist Check:** Tests sample paths against the theme and upload allowlists — built assets and accepted uploads pass, templates, configs, sources, the theme root and `.html` / `.php` uploads are denied.
 - **Safety-net Check:** Tests the `FilesMatch` deny list against sensitive file names, confirms no public asset type is blocked, and that `node_modules`, `.git` and `.env*` are denied. Fails when the PHP rule only matches names ending in `.php` (bypassed with `/info.php/x`, Step 2).
-- **Security Headers Check:** HSTS, `X-Powered-By` removal, nosniff for static files, sandboxed uploads. Fails when the sandbox `<If>` has no `%{THE_REQUEST}` condition for `thumbs/` (thumbnails rendered by PHP, Step 4).
-- **Live HTTP Check (if `BOLT_BASE_URL` answers):** theme sources and a fake upload path answer 403 / 404, a built asset answers 200, the headers of a static file, the sandbox policy on a thumbnail Bolt renders (`/thumbs/10×10/bolt-htaccess-probe.svg`), `/index.php/…` redirects to the clean path (Pitfall 10). That last request is sent only when the project's `public/.htaccess` has the Pitfall 10 rules: on a site without them it would itself poison Bolt's cached links for the cache lifetime. Upload the file before checking the site — if the server's copy lacks the rules, the check fails and its one request has that effect. Run it against Apache — PHP's built-in server and `symfony serve` ignore `.htaccess`.
+- **Security Headers Check:** HSTS, `X-Powered-By` removal, nosniff for static files, sandboxed uploads. Fails when thumbnails rendered by PHP are not marked for the sandbox (`BOLT_THUMB`, Step 4) or when the sandbox is decided from `%{THE_REQUEST}`, which a query string or percent-encoding switches off (Pitfall 12).
+- **Live HTTP Check (if `BOLT_BASE_URL` answers):** theme sources and a fake upload path answer 403 / 404, a built asset answers 200, the headers of a static file, the sandbox policy on a thumbnail Bolt renders (`/thumbs/10×10/bolt-htaccess-probe.svg`, also with `?a=.pdf` and with a percent-encoded `/%74humbs/`), `/index.php/…` redirects to the clean path (Pitfall 10). That last request is sent only when the project's `public/.htaccess` has the Pitfall 10 rules: on a site without them it would itself poison Bolt's cached links for the cache lifetime. Upload the file before checking the site — if the server's copy lacks the rules, the check fails and its one request has that effect. Run it against Apache — PHP's built-in server and `symfony serve` ignore `.htaccess`.
 
 ### 2. Manual HTTP Testing
 If the site is running on staging (Apache):
@@ -392,14 +398,14 @@ curl -s -o /dev/null -w "%{http_code}\n" https://example.com/var/data/bolt.sqlit
 
 ### Pitfall 6: Header Conditions on `REQUEST_URI` Never Match
 - **Cause:** After the root `.htaccess` forwards a request into `public/`, Apache processes it as `/public/files/…`; after the front-controller rewrite, as `/public/index.php`.
-- **Fix:** Test the file on disk — `%{REQUEST_FILENAME} =~ m#/public/(files|thumbs)/#` — as the template does, plus `%{THE_REQUEST}` for thumbnails that Bolt renders through `index.php` (Step 4).
+- **Fix:** Test the file on disk — `%{REQUEST_FILENAME} =~ m#/public/(files|thumbs)/#` — as the template does, plus the `BOLT_THUMB` mark for thumbnails that Bolt renders through `index.php` (Step 4).
 
 ### Pitfall 7: Headers Sent Twice
 - **Cause:** `Header setifempty` does not see headers set by PHP-FPM, so nosniff and Referrer-Policy were added to pages that already had them from nelmio.
 - **Fix:** Limit those headers to non-PHP files (`<If "%{REQUEST_FILENAME} !~ m#\.php$#">`), as the template does.
 
 ### Pitfall 8: "Pages Are Sent Uncompressed" on a Local Apache
-- **Cause:** Neither Bolt nor Symfony compresses responses in any `APP_ENV`, and a local Apache (`serve-apache.sh`, MAMP, Homebrew) has no compression configured. The hosts these sites run on compress at server level: Apache / ATS on 185.8.237.11 and the openresty proxy each answered gzip for every page, CSS and JS file (2026-10-22), without any rule in the sites' `.htaccess`.
+- **Cause:** Neither Bolt nor Symfony compresses responses in any `APP_ENV`, and a local Apache (`serve-apache.sh`, MAMP, Homebrew) has no compression configured. Shared hosts usually compress at server level: the production hosts checked (2026-10-22) answered gzip for every page, CSS and JS file without any rule in the sites' `.htaccess`.
 - **Fix:** None in `.htaccess`. The template deliberately has no `mod_deflate` block. Check the production host instead, after the first deployment: `curl -s -H 'Accept-Encoding: gzip, br' -D - -o /dev/null https://example.cz/ | grep -i content-encoding`. Only a host that answers without `Content-Encoding` needs compression, and that belongs in its server configuration.
 
 ### Pitfall 9: Redirects to `/domains/<domain>/…`
@@ -416,3 +422,8 @@ curl -s -o /dev/null -w "%{http_code}\n" https://example.com/var/data/bolt.sqlit
 - **Symptom:** `/info.php` answers 403, but `/info.php/x` shows phpinfo — and `/files/shell.php/x.jpg` runs a PHP file that got into the uploads.
 - **Cause:** a rule that refuses only paths **ending** in `.php` (`RewriteRule ^(?!index\.php$).+\.php$ - [F,L]`, older versions of this template). Apache maps `/info.php/x` to the file `info.php` with `PATH_INFO=/x` and hands it to PHP; with a path ending in `.jpg` the request even passes the `files/` allowlist.
 - **Fix:** the rule of Step 2, which matches the extension followed by `/` or the end and also covers `.phtml`, `.php5`, `.phar`, `.pht`, `.phps`. `verify.sh` section 4 fails on the old rule.
+
+### Pitfall 12: The Upload Sandbox Switched Off From the URL
+- **Symptom:** `/files/evil.svg` carries `Content-Security-Policy: … sandbox`, but `/files/evil.svg?a=.pdf` and `/%74humbs/10x10/evil.svg` do not — the SVG's scripts run on the site's origin.
+- **Cause:** the sandbox `<If>` tested `%{THE_REQUEST}` (older versions of this template): the PDF exemption matched `.pdf` in the query string, and the thumbnail condition did not match a percent-encoded path.
+- **Fix:** the two `Header` lines of Step 4 and the `BOLT_THUMB` rule of Step 2. `verify.sh` section 5 fails on the old condition, section 6 requests both URLs.

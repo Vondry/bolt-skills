@@ -337,12 +337,20 @@ if [ -f "$PUBLIC_HTACCESS" ]; then
     grep -qE "Content-Security-Policy.*sandbox" "$PUBLIC_HTACCESS" || MISSING_HEADERS+=("sandbox policy for files/ and thumbs/")
     if [ ${#MISSING_HEADERS[@]} -eq 0 ]; then
         echo "PASSED (HSTS, X-Powered-By removed, nosniff, sandboxed uploads)"
+        # The policy must not depend on the request line: its query string and percent-encoding belong to
+        # the visitor (/files/x.svg?a=.pdf, /%74humbs/…). Comments are not directives.
+        if grep -E '^[[:space:]]*<If ' "$PUBLIC_HTACCESS" | grep -F 'THE_REQUEST' | grep -qE 'thumbs|pdf'; then
+            echo "  ERROR: the upload sandbox is decided from %{THE_REQUEST} — /files/<file>.svg?a=.pdf and /%74humbs/… are"
+            echo "         served without it, so an SVG's scripts run on the site's origin. Copy the two sandbox Header"
+            echo "         lines and the BOLT_THUMB rule from examples/public.htaccess (SKILL.md Step 4, Pitfall 12)."
+            FAILED=1
         # Thumbnails Bolt renders through index.php (every thumbnail in Bolt 6; an SVG one is the uploaded
-        # file itself) have REQUEST_FILENAME index.php: only the request line identifies them.
-        if ! grep -E '^[[:space:]]*<If ' "$PUBLIC_HTACCESS" | grep -F 'THE_REQUEST' | grep -qF 'thumbs/'; then
+        # file itself) have REQUEST_FILENAME index.php: the rewrite block marks them.
+        elif ! grep -qE '^[[:space:]]*RewriteRule[[:space:]]+\^thumbs/.*E=BOLT_THUMB:1' "$PUBLIC_HTACCESS" \
+            || ! grep -qE '^[[:space:]]*Header[[:space:]]+always[[:space:]]+set[[:space:]]+Content-Security-Policy.*sandbox.*env=REDIRECT_BOLT_THUMB' "$PUBLIC_HTACCESS"; then
             echo "  ERROR: the upload sandbox misses thumbnails Bolt answers from PHP — /thumbs/<size>/<file>.svg runs the"
-            echo "         SVG's scripts on the site's origin. Add || %{THE_REQUEST} =~ m#^\\S+\\s(/public)?/thumbs/# to the"
-            echo "         sandbox <If> (SKILL.md Step 4)."
+            echo "         SVG's scripts on the site's origin. Add RewriteRule ^thumbs/ - [E=BOLT_THUMB:1] and the Header"
+            echo "         line with env=REDIRECT_BOLT_THUMB (examples/public.htaccess, SKILL.md Step 4)."
             FAILED=1
         fi
         if grep -qE "<If \"%\{REQUEST_URI\} =~ m#\^/\(files" "$PUBLIC_HTACCESS"; then
@@ -416,17 +424,19 @@ if live_curl -s -k --max-time 10 "$BASE_URL" > /dev/null 2>&1; then
 
     # A thumbnail Bolt renders through PHP (a missing one here: the header comes from .htaccess, whatever
     # Bolt answers) must carry the sandbox policy too — for an SVG it is the uploaded file itself.
-    THUMB_PROBE="/thumbs/10%C3%9710/bolt-htaccess-probe.svg"
-    HEADERS=$(live_curl -s -k -D - -o /dev/null "$BASE_URL$THUMB_PROBE" || true)
-    STATUS=$(echo "$HEADERS" | head -n 1 | awk '{print $2}')
-    if [ "$STATUS" = "403" ]; then
-        echo "  $THUMB_PROBE -> HTTP 403 (svg not allowlisted for thumbs/)"
-    elif echo "$HEADERS" | grep -qiE "^content-security-policy:.*sandbox"; then
-        echo "  $THUMB_PROBE -> HTTP $STATUS with the sandbox policy (thumbnails rendered by PHP are sandboxed)"
-    else
-        echo "  ERROR: $THUMB_PROBE -> HTTP $STATUS without the sandbox policy — an SVG thumbnail runs its scripts (Step 4)"
-        FAILED=1
-    fi
+    # The query string and the percent-encoded folder must not switch it off (Pitfall 12).
+    for THUMB_PROBE in "/thumbs/10%C3%9710/bolt-htaccess-probe.svg" "/thumbs/10%C3%9710/bolt-htaccess-probe.svg?a=.pdf" "/%74humbs/10%C3%9710/bolt-htaccess-probe.svg"; do
+        HEADERS=$(live_curl -s -k -D - -o /dev/null "$BASE_URL$THUMB_PROBE" || true)
+        STATUS=$(echo "$HEADERS" | head -n 1 | awk '{print $2}')
+        if [ "$STATUS" = "403" ]; then
+            echo "  $THUMB_PROBE -> HTTP 403 (svg not allowlisted for thumbs/)"
+        elif echo "$HEADERS" | grep -qiE "^content-security-policy:.*sandbox"; then
+            echo "  $THUMB_PROBE -> HTTP $STATUS with the sandbox policy (thumbnails rendered by PHP are sandboxed)"
+        else
+            echo "  ERROR: $THUMB_PROBE -> HTTP $STATUS without the sandbox policy — an SVG thumbnail runs its scripts (Step 4)"
+            FAILED=1
+        fi
+    done
 
     # The front controller in the URL is redirected away before Symfony sees it (Pitfall 10).
     # Requested only when the project's public/.htaccess has the rules: on a site without them the
