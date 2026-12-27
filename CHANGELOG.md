@@ -12,6 +12,8 @@ All notable changes to `tomvondracek/bolt-skills`. Versions follow [Semantic Ver
 ### Fixed
 - `bolt-auth-screens`: on a project without `symfony/lock` — a stock `bolt/project` has none — the scaffold wrote rate limiters that stop the container from compiling, so every page and `bin/console` failed. The full workflow hid it, because the request analytics extension installs the package. `scaffold.sh` now checks for `symfony/rate-limiter` and `symfony/lock` first and changes nothing until they are installed; `verify.sh` names the missing package.
 - `bolt-legal-cz`: the check of the „Odstoupit od smlouvy“ control (mandatory from 1. 1. 2027) passed when the link led to a 404, because the footer partial prints the link for any `withdrawal_url`. `check-site.php` now follows the control and fails when its page does not answer 200 or holds no withdrawal form (a newsletter form does not count) and when it only opens an e-mail; a missing „Potvrdit odstoupení od smlouvy“ button is a warning.
+- `verify.sh` of `bolt-security-hardening`, `bolt-performance`, `bolt-edit-links`, `bolt-readme`, `bolt-contenttypes`, `bolt-add-language`, `bolt-cookie-consent`, `bolt-legal-cz`, `bolt-testing`, `bolt-auth-screens` and `bolt-theme-templates` (steps 14 and 15): a checker that died (out of memory, a fatal error) printed no `FAIL` line, so the run was reported as passed although nothing had been checked — `bolt-security-hardening` even said "No open security defect found". An exit status above 1 is now a failure that names the checker.
+- `bolt-asset-caching`: `check-delivery.php` reported "every thumbnail and upload is served from disk" for a site that was down or answered 5xx, because no page meant no image and no problem. It fails when no page answers 200 and warns when the pages reference no thumbnail or upload.
 
 ### Migrating a project
 - `public/.htaccess`: replace the sandbox `<If>` with the two `Header` lines and the `RewriteRule ^thumbs/ - [E=BOLT_THUMB:1]` rule of `skills/bolt-htaccess/examples/public.htaccess`, upload the file, then `BOLT_BASE_URL=https://… bash vendor/tomvondracek/bolt-skills/skills/bolt-htaccess/scripts/verify.sh`.
@@ -304,11 +306,11 @@ Quick repeated taps on slider arrows no longer zoom the page on phones.
 - `bolt-security-hardening`: `verify.sh` step 7 read only the text of `composer audit`, so it passed while the audit exited 1. It now warns when abandoned packages would fail the audit and the setting is missing. Step 8 mentions the setting.
 
 ### Migrating a project
-- `composer config audit.abandoned report` (adds `"audit": { "abandoned": "report" }` under `config` in `composer.json`), then `composer audit --locked` exits 0 again. pujcovna-dovolena, akvelmez, eurodeck, portfolio, fmautoservis and rockfest-kurim already have it.
+- `composer config audit.abandoned report` (adds `"audit": { "abandoned": "report" }` under `config` in `composer.json`), then `composer audit --locked` exits 0 again.
 
 ## 1.14.2 — 2026-11-01
 
-Fixes found while building pujcovna-dovolena.cz on Bolt 6, checked against six projects. Escape closes a dropdown that holds no links, the live checks work against a local Apache, and the thumbnail and timezone docs match bolt/core.
+Fixes found while building a site on Bolt 6, checked against six projects. Escape closes a dropdown that holds no links, the live checks work against a local Apache, and the thumbnail and timezone docs match bolt/core.
 
 ### Added
 - `bolt-theme-init`: `scaffold.sh` adds `file_name_pattern: '*.twig'` to `config/packages/twig.yaml`, and `verify.sh` step 6 fails without it. Without the pattern, `cache:clear` compiles the theme's `node_modules/` as Twig (`typescript.js` alone is 18 MB) and runs out of memory. Every site so far had added it by hand. SKILL.md documents it in Step 1 and in the pitfalls table.
@@ -510,7 +512,7 @@ The canonical URL override every Bolt 6 project needs until bolt/core PR #3735 i
 
 ## 1.8.3 — 2026-10-24
 
-False positives in the `bolt-theme-templates` class checks, found by installing 1.8.2 in akvelmez and eurodeck.
+False positives in the `bolt-theme-templates` class checks, found by installing 1.8.2 in two projects.
 
 ### Fixed
 - `verify.sh` step 7 cut class names at the first digit or bracket: `text-h2` and `text-h2-sm` were reported as an undefined `text-h`, `border-b-(length:--hairline)` as `border-b`. The name is now read whole, and classes with an arbitrary value (`-(…)`, `-[…]`) are skipped — they name no token.
