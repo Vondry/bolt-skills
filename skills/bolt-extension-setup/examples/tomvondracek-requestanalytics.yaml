@@ -2,7 +2,8 @@
 # Placed in config/extensions/tomvondracek-requestanalytics.yaml (bolt-extension-setup section 4.3).
 #
 # Only the keys a project usually sets; every other key keeps the extension's default
-# (see the extension's README). An unknown key or a value of the wrong type is an error.
+# (see the extension's README). A value of the wrong type is an error; an unknown
+# key is only reported on the dashboard card.
 
 # Master switch. `false` collects nothing and hides the dashboard card and menu item.
 enabled: true

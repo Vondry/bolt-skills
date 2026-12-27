@@ -12,6 +12,7 @@ All notable changes to `tomvondracek/bolt-skills`. Versions follow [Semantic Ver
 - `bolt-map`: `verify.sh` failed on a theme that keeps the style URL in `theme.yaml` instead of `js/map.js`.
 - `bolt-audit`: the summary could show `FAIL` with 0 problem lines, because it subtracted a verdict line it had never counted and did not count lines marked only with `❌`; `⚠` lines count as warnings now.
 - `bolt-code-quality`: `phpstan.dist.neon` sets `tmpDir: var/cache/phpstan`. By default all projects of a machine share one result cache, and two analyses at the same time stopped with an internal error (Pitfall 6).
+- `bolt-extension-setup`: the comment of `tomvondracek-requestanalytics.yaml` called an unknown key an error; the extension only reports it.
 
 ### Migrating a project
 - Copy `skills/bolt-runtime-extensions/examples/LocaleGuardSubscriber.php` over `src/LocaleGuardSubscriber.php`, then `php bin/console cache:clear`.
