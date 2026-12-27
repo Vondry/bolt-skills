@@ -1,0 +1,118 @@
+# config/bolt/contenttypes.yaml — reference template of bolt-contenttypes with every rule applied. Take the
+# parts the site needs and rename them; scripts/verify.sh passes on this file as it is (with `placeholder`
+# in taxonomy.yaml, and app_locales: cs|en).
+
+__nodes:
+  common_fields: &common_fields
+    title:
+      type: text
+      group: meta
+      label: "Název"
+      allow_html: false   # plain text (rule 7)
+      sanitise: false
+      localize: true
+      required: true
+    slug:
+      type: slug
+      uses: [ title ]
+      group: meta
+
+  seo_field: &seo_field
+    seo:
+      type: seo
+      group: seo
+      localize: true
+
+# 1. Routable Singleton
+homepage:
+  name: Domovská stránka
+  singular_name: Domovská stránka
+  slug: homepage            # rule 9: without it Bolt uses "domovska-stranka"
+  singular_slug: homepage
+  icon_one: "fa:home"
+  icon_many: "fa:home"
+  singleton: true
+  order: -id
+  viewless: false
+  record_template: index.twig
+  locales: [ 'cs', 'en' ]
+  fields:
+    <<: [ *common_fields, *seo_field ]
+    hero_title:
+      type: text
+      allow_html: false
+      sanitise: false
+      localize: true
+      required: true
+    hero_intro:
+      type: redactor
+      sanitise: true
+      localize: true
+
+# 2. Viewless Settings Singleton
+settings:
+  name: Nastavení webu
+  singular_name: Nastavení webu
+  slug: settings
+  singular_slug: settings
+  icon_one: "fa:sliders-h"
+  icon_many: "fa:sliders-h"
+  singleton: true
+  order: -id
+  viewless: true
+  default_status: published
+  searchable: false
+  locales: [ 'cs', 'en' ]
+  fields:
+    phone:
+      type: text
+      allow_html: false
+      sanitise: false
+    email:
+      type: email
+
+# 3. Viewless Reusable Blocks
+blocks:
+  name: Bloky
+  singular_name: Blok
+  slug: blocks
+  singular_slug: block
+  icon_one: "fa:cube"
+  icon_many: "fa:cubes"
+  viewless: true
+  default_status: published
+  searchable: false
+  show_on_dashboard: false
+  locales: [ 'cs', 'en' ]
+  fields:
+    <<: [ *common_fields ]
+    content:
+      type: redactor
+      sanitise: true
+      localize: true
+
+# 4. Standard Routable Articles with Redactor & Article
+articles:
+  name: Články
+  singular_name: Článek
+  slug: articles            # the public URL is /articles; use `slug: clanky` for /clanky and query by that slug
+  singular_slug: article
+  icon_one: "fa:newspaper"
+  icon_many: "fa:newspaper"
+  locales: [ 'cs', 'en' ]
+  listing_template: pages/articles/articles.twig          # pages/<name>/<name>.twig (Integration Contract)
+  record_template: pages/articles/articles.record.twig   # pages/<name>/<name>.record.twig
+  order: -createdAt
+  fields:
+    <<: [ *common_fields, *seo_field ]
+    teaser:
+      type: redactor
+      sanitise: true
+      label: "Perex článku"
+      localize: true
+    body:
+      type: article
+      sanitise: true
+      label: "Obsah článku"
+      localize: true
+      required: true
