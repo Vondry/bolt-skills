@@ -28,16 +28,16 @@ jobs:
 
       - name: PHP syntax (plugin, scripts, examples)
         run: |
-          find src scripts skills -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+          find src scripts skills tests -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
 
       - name: Shell syntax (every script)
         run: |
-          find scripts skills -name '*.sh' -print0 | xargs -0 -n1 bash -n
+          find scripts skills tests -name '*.sh' -print0 | xargs -0 -n1 bash -n
 
       - name: ShellCheck
         if: matrix.php == '8.5'
         run: |
-          find scripts skills -name '*.sh' -print0 | xargs -0 shellcheck --severity=warning
+          find scripts skills tests -name '*.sh' -print0 | xargs -0 shellcheck --severity=warning
 
       - name: YAML examples parse
         if: matrix.php == '8.5'
@@ -47,3 +47,42 @@ jobs:
             require "vendor/autoload.php";
             try { Symfony\Component\Yaml\Yaml::parseFile($argv[1], Symfony\Component\Yaml\Yaml::PARSE_CUSTOM_TAGS); }
             catch (Throwable $e) { fwrite(STDERR, $argv[1] . ": " . $e->getMessage() . "\n"); exit(1); }'
+
+      # A skill is read as a whole into the agent's context: long examples belong in examples/.
+      - name: SKILL.md length and links
+        if: matrix.php == '8.5'
+        run: bash tests/skill-docs.sh
+
+  # The skills on a stock Bolt project: everything scaffolded together has to boot, render and pass.
+  stock-project:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      COMPOSER_MEMORY_LIMIT: -1
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: intl, gd, pdo_sqlite, sqlite3
+          tools: composer:v2
+          coverage: none
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Create a stock Bolt project
+        run: |
+          composer create-project bolt/project "$RUNNER_TEMP/site" --no-interaction --no-progress
+          composer --working-dir="$RUNNER_TEMP/site" require symfony/lock:^6.4 --no-interaction --no-progress
+
+      - name: Scaffold every skill
+        run: bash tests/stock-project.sh scaffold "$RUNNER_TEMP/site"
+
+      - name: The site boots and the verifiers pass
+        run: bash tests/stock-project.sh verify "$RUNNER_TEMP/site"
+
+      - name: The verifiers fail when their checker dies
+        run: bash tests/stock-project.sh crash "$RUNNER_TEMP/site"
