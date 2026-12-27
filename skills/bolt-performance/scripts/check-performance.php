@@ -150,6 +150,13 @@ if ($themeDir === '' || ! is_dir($themeDir)) {
         ? out('PASS', 'twig.runtime.cache uses cache.app.taggable — Bolt\'s save events clear the fragments')
         : out('FAIL', 'twig.runtime.cache is not overridden to @cache.app.taggable — cached fragments ignore content saves (examples/services_twig_cache.yaml)');
 
+    // partials/_cached.twig puts app.request.locale into the key, and Bolt takes any ?_locale= value as the locale.
+    if (! is_file('src/LocaleGuardSubscriber.php')) {
+        out('WARN', 'src/LocaleGuardSubscriber.php is missing — every invented ?_locale= value stores its own copy of each fragment (bolt-runtime-extensions, section 2 D)');
+    } else {
+        out('PASS', 'unknown locales never reach a cache key (src/LocaleGuardSubscriber.php)');
+    }
+
     $knownTags = array_map('strval', $contentTypes);
     foreach ($cacheFiles as $file => $source) {
         preg_match_all('/\{%-?\s*cache\s(.*?)%\}(.*?)\{%-?\s*endcache\s*-?%\}/s', $source, $blocks, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);

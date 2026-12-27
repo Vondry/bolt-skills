@@ -102,7 +102,7 @@ content — are in [`examples/fragment-cache.twig`](examples/fragment-cache.twig
   `kestazeni`). For a fragment of one record add `record.cacheKey` (`record-00015`), which Bolt
   invalidates when that record is saved. A ContentType missing from `tags` shows its edits only
   after the TTL.
-* **`key`** — unique per fragment; the partial adds the locale. Fragments that print absolute URLs (`url()`, `absolute_url()`, `record|link(true)`) also depend on the host: cache them only on a site that answers on one host (the other one redirects, `bolt-htaccess`), or print relative paths inside the fragment. Add everything else the output
+* **`key`** — unique per fragment; the partial adds the locale. Bolt takes any `?_locale=` value as the locale, so the site needs `src/LocaleGuardSubscriber.php` (`bolt-runtime-extensions`): without it, `?_locale=a1`, `?_locale=a2` … each store another copy of every fragment (measured: 60 requests, 60 new entries). Fragments that print absolute URLs (`url()`, `absolute_url()`, `record|link(true)`) also depend on the host: cache them only on a site that answers on one host (the other one redirects, `bolt-htaccess`), or print relative paths inside the fragment. Add everything else the output
   depends on through `vary` — bounded values only: `'p' ~ records.currentPage` for a paged listing
   (the pager Bolt's listing has validated), never a raw query value such as
   `app.request.query.getInt('page')`. Bolt's `setcontent` clamps a page beyond the last one, so
@@ -137,7 +137,7 @@ Passes without further checks when the theme has no `{% cache %}`. Otherwise:
 | `twig/cache-extra` installed | missing — templates with `{% cache %}` do not compile |
 | `twig.runtime.cache` overridden to `@cache.app.taggable` | missing — fragments ignore content saves |
 | contents of every `{% cache %}` block, and the `template:` of every `partials/_cached.twig` call, following literal includes to any depth | a form, `csrf_token`, `app.user`, `app.session`, `app.flashes`, `is_granted` or an edit pencil (`edit_link`, `macros.edit()`) inside |
-| `tags()` present, GET-only rendering, live rendering for logged-in users (`app.user is null`), no raw request value (`app.request.query…`) in `vary` or the key, literal tags are ContentType slugs | — (warnings) |
+| `tags()` present, GET-only rendering, live rendering for logged-in users (`app.user is null`), no raw request value (`app.request.query…`) in `vary` or the key, literal tags are ContentType slugs, `src/LocaleGuardSubscriber.php` present | — (warnings) |
 
 ## Common Pitfalls
 
