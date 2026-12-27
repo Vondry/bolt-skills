@@ -4,7 +4,7 @@ set -e
 # bolt-audit: read-only audit of an existing Bolt CMS 6 project against every skill.
 #
 #   bash audit.sh [--project=PATH] [--base-url=URL] [--delivery-url=URL] [--out=DIR] [--skip=a,b]
-#                 [--only=a,b] [--strict]
+#                 [--only=a,b] [--strict] [--local-server]
 #
 # Writes only to the report directory (default: <project>/var/bolt-audit/<timestamp>/). Bolt's
 # .gitignore covers only var/cache, var/log and var/data, so the default directory is added to the
@@ -28,9 +28,13 @@ set -e
 # another project). The asset delivery check (bolt-asset-caching) needs the production web
 # server: it uses --delivery-url, else BOLT_DELIVERY_URL, else --base-url when Apache, Nginx or
 # LiteSpeed answers there (not `symfony serve`). --strict exits 1 when a skill fails (for CI).
+#
+# Without a --base-url nothing is requested. --local-server lets bolt-theme-templates (search page) and
+# bolt-auth-screens (sign-in screens, rate limits) start PHP's built-in server for their live checks: it
+# runs the project on the database its .env / .env.local names, so use it only when that is a local one.
 
 usage() {
-    sed -n '4,28p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '4,34p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 PROJECT=""
@@ -40,6 +44,7 @@ OUT=""
 SKIP_LIST=""
 ONLY_LIST=""
 STRICT=0
+LOCAL_SERVER=0
 for arg in "$@"; do
     case "$arg" in
         --project=*) PROJECT="${arg#*=}" ;;
@@ -49,6 +54,7 @@ for arg in "$@"; do
         --skip=*) SKIP_LIST="${arg#*=}" ;;
         --only=*) ONLY_LIST="${arg#*=}" ;;
         --strict) STRICT=1 ;;
+        --local-server) LOCAL_SERVER=1 ;;
         --help|-h) usage; exit 0 ;;
         *) echo "Unknown argument: $arg"; usage; exit 1 ;;
     esac
@@ -102,6 +108,14 @@ else
     DELIVERY="off (needs Apache / Nginx: --delivery-url=… or a --base-url they serve)"
 fi
 
+# Two skills start a server of their own when no site answers: not in an audit, unless asked to.
+if [ $LOCAL_SERVER -eq 1 ]; then
+    unset BOLT_LIVE_CHECKS
+    LIVE="$LIVE; bolt-theme-templates and bolt-auth-screens on PHP's built-in server when it does not answer (--local-server)"
+else
+    export BOLT_LIVE_CHECKS=off
+fi
+
 in_list() { case ",$2," in *",$1,"*) return 0 ;; esac; return 1; }
 
 # ---------------------------------------------------------------- profile
@@ -145,7 +159,12 @@ done
 GIT_INFO="not a git repository"
 if git rev-parse --git-dir > /dev/null 2>&1; then
     DIRTY=$(git status --porcelain 2>/dev/null | wc -l | tr -d ' ')
-    GIT_INFO="$(git rev-parse --abbrev-ref HEAD 2>/dev/null) @ $(git rev-parse --short HEAD 2>/dev/null), $DIRTY uncommitted change(s)"
+    if GIT_COMMIT="$(git rev-parse --short HEAD 2>/dev/null)"; then
+        GIT_INFO="$(git rev-parse --abbrev-ref HEAD) @ $GIT_COMMIT, $DIRTY uncommitted change(s)"
+    else
+        # A fresh `git init`, as SKILL.md suggests for a project taken over from someone else.
+        GIT_INFO="no commit yet, $DIRTY untracked or changed file(s)"
+    fi
 fi
 TAILWIND="$(grep -oE '"tailwindcss"[^,}]*' "$THEME_DIR/package.json" 2>/dev/null | head -n 1 | sed -E 's/.*: *//' | tr -d '"' || true)"
 CT_COUNT=$(grep -cE "^[a-z_][a-z0-9_-]*:" config/bolt/contenttypes.yaml 2>/dev/null || echo 0)
