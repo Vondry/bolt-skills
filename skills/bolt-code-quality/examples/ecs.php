@@ -51,10 +51,8 @@ use Symplify\CodingStandard\Fixer\Strict\BlankLineAfterStrictTypesFixer;
 use Symplify\EasyCodingStandard\Config\ECSConfig;
 
 return ECSConfig::configure()
-    ->withPaths([
-        __DIR__ . '/src',
-        __DIR__ . '/ecs.php',
-    ])
+    // tests/ comes with bolt-testing; ECS stops on a path that does not exist.
+    ->withPaths(array_filter([__DIR__ . '/src', __DIR__ . '/tests', __DIR__ . '/ecs.php'], file_exists(...)))
     ->withCache('var/cache/ecs')
     ->withPreparedSets(psr12: true, common: true, cleanCode: true)
     ->withSkip([

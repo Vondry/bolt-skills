@@ -1,6 +1,6 @@
 # Bolt CMS End-to-End Website Build Workflow
 
-This master workflow takes a brief, a visual design (Figma wireframes, design tokens) and content, and turns them into a production-ready, secure and performant [Bolt CMS](https://boltcms.io) 6 website using the 21 skills in this repository.
+This master workflow takes a brief, a visual design (Figma wireframes, design tokens) and content, and turns them into a production-ready, secure and performant [Bolt CMS](https://boltcms.io) 6 website using 23 of the 25 skills in this repository.
 
 The phases are ordered by real dependencies: every step only needs what earlier steps produced. Each phase ends with a **gate** (verifications that must pass, then a commit). Steps marked **[if …]** depend on the answers recorded in the Phase 0 site plan.
 
@@ -651,8 +651,8 @@ Commit.
 ### 8.1 Static Analysis & Linters
 ```bash
 make cscheck                                         # ECS + PHPStan level max (bolt-code-quality), i.e.:
-                                                     #   vendor/bin/ecs check src/
-                                                     #   vendor/bin/phpstan analyse -c phpstan.dist.neon src/
+                                                     #   vendor/bin/ecs check            (paths in ecs.php)
+                                                     #   vendor/bin/phpstan analyse -c phpstan.dist.neon
 php bin/console lint:twig public/theme/<theme>
 php bin/console lint:yaml config --parse-tags
 php bin/console lint:xliff translations

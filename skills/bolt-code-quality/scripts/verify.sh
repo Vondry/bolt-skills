@@ -199,13 +199,18 @@ else
     WARNINGS=$((WARNINGS + 1))
 fi
 
+# A path on the command line replaces the list in phpstan.dist.neon: tests/ would silently drop out.
+if grep -qE '"phpstan":.*analyse.* (src|tests)' composer.json 2>/dev/null && [ -d tests ]; then
+    echo "  WARNING: the composer script \"phpstan\" names its own paths — remove them, phpstan.dist.neon lists src and tests (SKILL.md Step 3)"
+fi
+
 # Live execution if tools are available: violations fail the check, they are what this skill
 # exists to prevent. (ECS keeps its cache in var/cache/ecs, as `make cscheck` does.)
 if [ -f "vendor/bin/ecs" ] && [ -f "vendor/bin/phpstan" ]; then
     echo ""
     echo "Running live checks:"
-    echo -n "  • ECS on src/... "
-    if ECS_OUTPUT=$(php vendor/bin/ecs check --no-progress-bar --no-interaction src 2>&1); then
+    echo -n "  • ECS (paths of ecs.php)... "
+    if ECS_OUTPUT=$(php vendor/bin/ecs check --no-progress-bar --no-interaction 2>&1); then
         echo "OK (clean)"
     else
         echo "FAILED (code style violations — run 'make csfix'):"
@@ -213,8 +218,8 @@ if [ -f "vendor/bin/ecs" ] && [ -f "vendor/bin/phpstan" ]; then
         FAILED=1
     fi
 
-    echo -n "  • PHPStan (phpstan.dist.neon) on src/... "
-    if STAN_OUTPUT=$(php vendor/bin/phpstan --memory-limit=1G analyse -c phpstan.dist.neon src --no-progress --error-format=raw 2>&1); then
+    echo -n "  • PHPStan (paths of phpstan.dist.neon)... "
+    if STAN_OUTPUT=$(php vendor/bin/phpstan --memory-limit=1G analyse -c phpstan.dist.neon --no-progress --error-format=raw 2>&1); then
         echo "OK (clean)"
     else
         echo "FAILED (run 'make stancheck'):"

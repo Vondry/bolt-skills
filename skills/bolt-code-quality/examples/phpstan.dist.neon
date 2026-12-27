@@ -1,6 +1,7 @@
 parameters:
     level: max
 
+    # The one place that says what is analysed: no path on the command line. bolt-testing's scaffold adds `tests`.
     paths:
         - src
 
