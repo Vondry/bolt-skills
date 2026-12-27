@@ -230,7 +230,7 @@ Crawls the running site (`/sitemap.xml` and links), collects every image the pag
 2. **second request** — must come from disk, with `ETag`, `Last-Modified` and a `max-age`;
 3. **conditional request** with the `ETag` / `Last-Modified` of the second — must answer `304`.
 
-It fails when a thumbnail or upload doesn't; theme images only warn, and image URLs that answer 404 are listed as broken references.
+It fails when a thumbnail or upload doesn't, and when no page of the site answers 200 (nothing was checked); theme images only warn, image URLs that answer 404 are listed as broken references, and a site whose pages show no thumbnail or upload gets a warning instead of a pass.
 
 Run it against the web server the site runs on in production. `symfony serve` and PHP's built-in server ignore `.htaccess` and send uploads without `ETag` and `Cache-Control`; the check warns when the responses look like that. For an Apache site, `scripts/serve-apache.sh` serves the project locally like the production host — Apache with the project's own root and `public/` `.htaccess` files, PHP-FPM in `prod` — and sets up a PHP-FPM access log that records which requests reached PHP:
 
