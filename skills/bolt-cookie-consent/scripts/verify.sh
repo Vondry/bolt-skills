@@ -110,7 +110,8 @@ else
             CATEGORIES:*) CATEGORIES="$(echo "${line#CATEGORIES:}" | tr -d ' ')" ;;
             INVENTORY:*) INVENTORY="$(echo "${line#INVENTORY:}" | tr -d ' ')" ;;
         esac
-    done < <(php "$SCRIPT_DIR/check-privacy.php" "$THEME_DIR/theme.yaml" ${CT_ARG[@]+"${CT_ARG[@]}"} $DRAFT 2>&1)
+    # A checker that dies prints no FAIL line: without this, a crash would count as a pass.
+    done < <(php "$SCRIPT_DIR/check-privacy.php" "$THEME_DIR/theme.yaml" ${CT_ARG[@]+"${CT_ARG[@]}"} $DRAFT 2>&1 || { s=$?; [ "$s" -le 1 ] || echo "FAIL: check-privacy.php stopped with exit status $s — what follows its last line above was not checked."; })
 fi
 
 if [ -z "$CATEGORIES" ]; then
