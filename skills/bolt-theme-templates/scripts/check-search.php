@@ -131,7 +131,7 @@ if ($term !== '') {
     $candidates = array_map(static fn (string $url): string => rtrim((string) parse_url(html_entity_decode($url), PHP_URL_PATH), '/') ?: '/', $m[1]);
     if ($candidates === []) {
         [, $home] = $get('/');
-        $candidates = array_filter($hrefs($home), static fn (string $p): bool => ! preg_match('~\.(css|js|png|jpe?g|webp|svg|ico|xml|txt|pdf)$|^/(theme|files|thumbs|bolt)/~i', $p));
+        $candidates = array_filter($hrefs($home), static fn (string $p): bool => ! preg_match('~\.(css|js|png|jpe?g|webp|svg|ico|xml|txt|pdf)$|^/(theme|files|thumbs|bolt|_\w+)/~i', $p));
     }
     $roots = array_merge(['/'], array_map(static fn (string $l): string => "/$l", $locales));
     $candidates = array_values(array_filter(array_unique($candidates), static fn (string $p): bool => ! in_array($p, $roots, true) && ! str_contains($p, '/search')));
