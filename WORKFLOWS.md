@@ -569,7 +569,7 @@ Show the user the ContentType list, the URL map per locale and both menus. Get a
 - Use the legal intake from the site plan (operator type first — never assumed; consumers, ADR body, online contracts, reviews, special cases).
 - `bash $SKILLS/bolt-legal-cz/scripts/scaffold.sh --operator=<trade|company|profession|other> --consumers|--no-consumers [--online-contracts] [--reviews] [--whistleblowing] [--adr=…]`. The script appends the `legal:` block to `theme.yaml` and copies `partials/_legal-identity.twig` (included by `bolt-menu`'s footer on every page) and, with `--reviews`, `partials/_reviews-notice.twig`.
 - Fill `contact.name`, `contact.address` (registered seat) and `contact.ico` from ARES — `verify.sh --draft --ares` prints the register data and every difference; set the Commercial Register entry or chamber text and `legal.dic` for VAT payers.
-- Include `partials/_reviews-notice.twig` below every block with reviews or testimonials. **[if online contracts]** create the terms, complaints and withdrawal pages with the operator's texts (`[DOPLNIT]` until delivered) and the „Odstoupit od smlouvy“ form (mandatory from 1. 1. 2027).
+- Include `partials/_reviews-notice.twig` below every block with reviews or testimonials. **[if online contracts]** create the terms and complaints pages with the operator's texts (`[DOPLNIT]` until delivered). The „Odstoupit od smlouvy“ form (mandatory from 1. 1. 2027) comes from the scaffold: merge `examples/withdrawal/translations.<locale>.xlf`, set a `MAILER_DSN` that sends, and send one withdrawal through it.
 - Merge `$SKILLS/bolt-legal-cz/examples/translations.<locale>.xlf` (`legal.*`).
 - *Verify:* `bash $SKILLS/bolt-legal-cz/scripts/verify.sh --draft --ares`; without `--draft` for sign-off (Phase 8).
 

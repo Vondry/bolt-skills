@@ -96,7 +96,7 @@ bash $SKILLS/bolt-legal-cz/scripts/scaffold.sh --operator=profession --consumers
 bash $SKILLS/bolt-legal-cz/scripts/scaffold.sh --operator=company --no-consumers
 ```
 
-The scaffold appends `legal:` to `theme.yaml` (kept when one exists), copies `partials/_legal-identity.twig` (and `_reviews-notice.twig` with `--reviews`), reports whether a footer includes the identity partial and prints the `merge-xliff.php` commands. With `--online-contracts` it proposes `/obchodni-podminky`, `/reklamacni-rad` and `/odstoupeni-od-smlouvy` — the pages themselves are content (Bolt records or static pages) with the operator's texts.
+The scaffold appends `legal:` to `theme.yaml` (kept when one exists), copies `partials/_legal-identity.twig` (and `_reviews-notice.twig` with `--reviews`), reports whether a footer includes the identity partial and prints the `merge-xliff.php` commands. With `--online-contracts` it proposes `/obchodni-podminky` and `/reklamacni-rad` — these pages are content (Bolt records or static pages) with the operator's texts — and, for consumers, installs the withdrawal form (section 4).
 
 After the scaffold:
 1. Fill `contact.name`, `contact.address` (the **registered seat**, not a workshop) and `contact.ico` — `bash $SKILLS/bolt-legal-cz/scripts/verify.sh --draft --ares` prints the ARES data and every difference. Quote the IČO (`'01234567'`): an unquoted number loses a leading zero.
@@ -127,7 +127,12 @@ Without `legal.reviews.verification` it says the reviews are not verified. Write
 **Consumer pages (SP-03, EC).** For sites that sell to consumers, `complaints_url` points to where the complaints procedure is explained (a page, or an anchor in the terms). For online contracts also:
 - **Terms and conditions** (`terms_url`): pre-contract information (EC-01), the ADR body (SP-01 — § 14 ZOS asks for it in the terms too), withdrawal (EC-04), accessibility information unless a microenterprise (EC-06).
 - **Order button** (EC-03): „Objednávka zavazující k platbě“ — not "Odeslat".
-- **Withdrawal page** (`withdrawal_url`, EC-05, **mandatory from 1. 1. 2027**): a prominent control labelled „Odstoupit od smlouvy“, available for the whole withdrawal period; a form where the consumer fills in or confirms name, contract identification and e-mail; a second button „Potvrdit odstoupení od smlouvy“; an automatic e-mail confirmation with the content and the date and time of sending. The footer link from `_legal-identity.twig` is the always-visible entry point; build the form with the project's form handling (Bolt `boltforms` or a controller) and keep the classic withdrawal options in the terms as well.
+- **Withdrawal form** (`withdrawal_url`, EC-05, **mandatory from 1. 1. 2027**): `scaffold.sh --consumers --online-contracts` installs it at `/odstoupeni-od-smlouvy` (and `/{_locale}/…`):
+  - [`examples/withdrawal/WithdrawalController.php`](examples/withdrawal/WithdrawalController.php) → `src/Controller/`: name, contract, e-mail and „Potvrdit odstoupení od smlouvy“. It mails the statement to the operator, then its text with the date and time of sending to the consumer. No cookie, no database.
+  - [`examples/withdrawal/withdrawal.twig`](examples/withdrawal/withdrawal.twig) → `static-pages/`, [`examples/withdrawal/legal_withdrawal.yaml`](examples/withdrawal/legal_withdrawal.yaml) → `config/packages/` (mailbox, sender, limit per visitor).
+  - Merge `examples/withdrawal/translations.<locale>.xlf` into every catalog.
+
+  The footer link „Odstoupit od smlouvy“ from `_legal-identity.twig` is the always-visible first control; name the page in the terms and in the order confirmation too, and keep the classic ways to withdraw. The form needs a `MAILER_DSN` that really sends and a mailbox somebody reads every working day. When the mail server refuses the operator's copy, the page says that nothing was sent and shows the operator's address. A project with a form of its own keeps it: the scaffold installs nothing when `withdrawal_url` or a route already points elsewhere. Add the purpose `contract` to the privacy data (`bolt-cookie-consent`, `--purposes=…,contract`): the notice under the button comes from it.
 
 **Whistleblowing (WB-01).** Obliged entities publish a page with the ways to report (internally and to the Ministry of Justice), the competent person with phone and e-mail, and whether reports from outsiders are excluded; set `whistleblowing_url`.
 
@@ -169,7 +174,8 @@ bash $SKILLS/bolt-legal-cz/scripts/verify.sh --ares           # sign-off: placeh
 | 4 | No IČO typed into templates; no EU ODR link in templates, catalogs or config |
 | 5 | Every review / testimonial template includes `_reviews-notice.twig` |
 | 6 | Every `legal.*` unit in every catalog (Czech mandatory) |
-| 7 | Live (`BOLT_BASE_URL`): `check-site.php` with the profile from `theme.yaml` — for online contracts it follows „Odstoupit od smlouvy“ to its form |
+| 7 | Withdrawal form of the scaffold (consumers + online contracts): controller, settings, page, route, `withdrawal_url`, translations, a `MAILER_DSN` that can send |
+| 8 | Live (`BOLT_BASE_URL`): `check-site.php` with the profile from `theme.yaml` — for online contracts it follows „Odstoupit od smlouvy“ to its form |
 
 What a script cannot judge — the content of the terms, whether discounts state the right 30-day price, the checkout button, the confirmation e-mail, accessibility of a non-microenterprise shop — is the manual list printed at the end and the *Akceptační checklist* in the requirements.
 
@@ -184,7 +190,7 @@ What a script cannot judge — the content of the terms, whether discounts state
 - **A template's sample IČO.** Themes bought or copied from another site often keep the previous operator's IČO in a template — `verify.sh` step 4 and `check-site.php` (other IČO) find it.
 - **"Neplátce DPH" is optional, "DIČ" is not on the list of § 435** — but a VAT payer shows it anyway (ID-07).
 - **The EU ODR link** that many terms templates still contain is now misleading (SP-02) — remove it from the terms page in the database too; `verify.sh` sees only templates, `check-site.php` sees the rendered page.
-- **A withdrawal link without a withdrawal page.** Setting `withdrawal_url` makes the footer print „Odstoupit od smlouvy“, whether or not the page exists. `verify.sh` step 2 sees only that the key is filled; the live check (step 7, `check-site.php`) follows the link and fails when it answers 404 or has no form. Run it with `BOLT_BASE_URL` before the sign-off, and send one withdrawal through the form: the confirmation e-mail is not checked.
+- **A withdrawal link without a withdrawal page.** Setting `withdrawal_url` makes the footer print „Odstoupit od smlouvy“, whether or not the page exists. `verify.sh` step 2 sees only that the key is filled; the live check (step 8, `check-site.php`) follows the link and fails when it answers 404 or has no form. Run it with `BOLT_BASE_URL` before the sign-off, and send one withdrawal through the form: no script checks that the two e-mails arrive.
 - **ADR only as a link** ("Česká obchodní inspekce" linked, no address visible): print the address (SP-01).
 - **Testimonials count as reviews.** Client quotes on a service site are consumer reviews for § 5a ZOS (SP-06).
 - **`theme.yaml` is cached.** Clear Bolt's cache after changing `contact:` or `legal:`.

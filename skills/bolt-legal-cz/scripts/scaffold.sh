@@ -12,7 +12,8 @@ usage() {
     echo "  --operator           who operates the website (OP): trade = OSVČ – živnostník, company = in the"
     echo "                       Commercial Register, profession = advokát, lékař, architekt …, other = spolek …"
     echo "  --consumers          sells products or services to consumers (SP); --no-consumers: B2B only"
-    echo "  --online-contracts   orders, paid bookings or subscriptions concluded on the website (EC)"
+    echo "  --online-contracts   orders, paid bookings or subscriptions concluded on the website (EC);"
+    echo "                       with --consumers also installs the withdrawal form (EC-05, § 1830a OZ)"
     echo "  --reviews            the site shows reviews or client testimonials (SP-06)"
     echo "  --whistleblowing     obliged entity under zákon č. 171/2023 Sb. (WB-01)"
     echo "  --not-microenterprise  10+ employees or turnover above EUR 2 M (EC-06, accessibility)"
@@ -126,7 +127,7 @@ else
     if [ "$ONLINE" = true ]; then
         TERMS="'/obchodni-podminky'"
         COMPLAINTS="'/reklamacni-rad'"
-        WITHDRAWAL="'/odstoupeni-od-smlouvy'"
+        [ "$CONSUMERS" = true ] && WITHDRAWAL="'/odstoupeni-od-smlouvy'"
     fi
     touch "$THEME_YAML"
     [ -s "$THEME_YAML" ] && [ -n "$(tail -c 1 "$THEME_YAML")" ] && echo "" >> "$THEME_YAML"
@@ -174,7 +175,28 @@ copy_if_missing() {
 copy_if_missing "$EXAMPLES_DIR/_legal-identity.twig" "$THEME_DIR/partials/_legal-identity.twig"
 [ "$REVIEWS" = true ] && copy_if_missing "$EXAMPLES_DIR/_reviews-notice.twig" "$THEME_DIR/partials/_reviews-notice.twig"
 
-# 3. Footer wiring (bolt-menu's footer includes the partial; older footers need the include)
+# 3. Withdrawal form (EC-05): controller, page and settings. A project with a page of its own keeps it.
+FORM_URL="/odstoupeni-od-smlouvy"
+FORM=false
+if [ "$ONLINE" = true ] && [ "$CONSUMERS" = true ]; then
+    SET_URL=$(grep -E "^  withdrawal_url:" "$THEME_YAML" | head -n 1 | sed -E "s/^  withdrawal_url:[[:space:]]*//; s/[[:space:]]+#.*$//; s/^['\"]//; s/['\"]$//")
+    OWN_ROUTE=$(grep -rlE "odstoupeni-od-smlouvy" config/routes.yaml config/routes src --include="*.yaml" --include="*.php" 2>/dev/null | grep -v "src/Controller/WithdrawalController.php" || true)
+    if [ -n "$OWN_ROUTE" ]; then
+        echo "Existing: $FORM_URL is defined in $(echo "$OWN_ROUTE" | tr '\n' ' ')— the withdrawal form was not installed."
+    elif [ -n "$SET_URL" ] && [ "$SET_URL" != "~" ] && [ "$SET_URL" != "null" ] && [ "$SET_URL" != "$FORM_URL" ]; then
+        echo "Existing: legal.withdrawal_url is $SET_URL — the withdrawal form was not installed."
+    else
+        FORM=true
+        copy_if_missing "$EXAMPLES_DIR/withdrawal/WithdrawalController.php" "src/Controller/WithdrawalController.php"
+        copy_if_missing "$EXAMPLES_DIR/withdrawal/legal_withdrawal.yaml" "config/packages/legal_withdrawal.yaml"
+        copy_if_missing "$EXAMPLES_DIR/withdrawal/withdrawal.twig" "$THEME_DIR/static-pages/withdrawal.twig"
+        [ "$SET_URL" = "$FORM_URL" ] || echo "Note: set legal.withdrawal_url: '$FORM_URL' in $THEME_YAML — the footer link comes from it."
+        grep -rqE "src/Controller" config/routes.yaml config/routes 2>/dev/null \
+            || echo "Note: config/routes.yaml does not load src/Controller — add: project: { resource: '../src/Controller', type: attribute }"
+    fi
+fi
+
+# 4. Footer wiring (bolt-menu's footer includes the partial; older footers need the include)
 FOOTERS=$(grep -rlE "_legal-identity\.twig" "$THEME_DIR" --include="*.twig" 2>/dev/null | grep -v "partials/_legal-identity.twig" || true)
 if [ -n "$FOOTERS" ]; then
     echo "Verified: partials/_legal-identity.twig included in: $(echo "$FOOTERS" | tr '\n' ' ')"
@@ -183,13 +205,19 @@ else
     echo "        {% include 'partials/_legal-identity.twig' %}"
 fi
 
-# 4. Translations and next steps
+# 5. Translations and next steps
 echo "----------------------------------------------------------"
 echo "Translations: merge the legal.* units into every catalog:"
 echo "  php <bolt-skills>/scripts/merge-xliff.php $EXAMPLES_DIR/translations.cs.xlf translations/messages.cs.xlf"
 echo "  php <bolt-skills>/scripts/merge-xliff.php $EXAMPLES_DIR/translations.en.xlf translations/messages.en.xlf"
+if [ "$FORM" = true ]; then
+    echo "  php <bolt-skills>/scripts/merge-xliff.php $EXAMPLES_DIR/withdrawal/translations.cs.xlf translations/messages.cs.xlf"
+    echo "  php <bolt-skills>/scripts/merge-xliff.php $EXAMPLES_DIR/withdrawal/translations.en.xlf translations/messages.en.xlf"
+    echo "Withdrawal form: it needs a MAILER_DSN that really sends and somebody who reads the mailbox (contact.email,"
+    echo "  or legal_withdrawal.to in config/packages/legal_withdrawal.yaml). Send one withdrawal through it before launch."
+fi
 [ "$REVIEWS" = true ] && echo "Reviews: include partials/_reviews-notice.twig below every block that shows reviews (SP-06)."
-[ "$ONLINE" = true ] && echo "Online contracts: create the pages under terms_url, complaints_url and withdrawal_url with the operator's texts (EC-01–EC-05); the withdrawal button is mandatory from 1. 1. 2027."
+[ "$ONLINE" = true ] && echo "Online contracts: create the pages under terms_url and complaints_url with the operator's texts (EC-01–EC-04); the terms also say where the withdrawal button is."
 [ "$WHISTLEBLOWING" = true ] && echo "Whistleblowing: publish the page with the § 9 odst. 2 písm. b) information and set whistleblowing_url (WB-01)."
 echo "Next: fill every [DOPLNIT], clear the cache (bin/console cache:clear), then run"
 echo "  bash $SCRIPT_DIR/verify.sh --draft --ares"

@@ -1,0 +1,133 @@
+{% extends 'partials/_master.twig' %}
+
+{#
+  static-pages/withdrawal.twig — „Odstoupit od smlouvy“ (bolt-legal-cz EC-05, § 1830a OZ).
+  Rendered by src/Controller/WithdrawalController.php at /odstoupeni-od-smlouvy (+ /{_locale}/…).
+
+  From the controller:
+    - state (string): 'form' | 'failed' (nothing was sent, the form stays filled in) | 'sent'
+    - values, errors, limits (map): by field — name, contract, email; errors.form for the whole form
+    - receipt (map): reference, sent_at, confirmed (bool: the consumer's e-mail left as well)
+
+  The button text „Potvrdit odstoupení od smlouvy“ comes from the law: do not shorten it. Every field is
+  one the law lists; adding a required one (reason, phone, account) would make withdrawing harder.
+  Translation keys: legal.withdrawal_form.*
+#}
+
+{% block seo %}
+    {% set page_title = __('legal.withdrawal_form.title') ~ ' | ' ~ config.get('general/sitename') %}
+    <title>{{ page_title }}</title>
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="{{ page_title }}">
+    <meta property="og:url" content="{{ app.request.schemeAndHttpHost ~ app.request.pathInfo }}">
+    <meta name="robots" content="index, follow">
+    {# bolt-add-language: hreflang alternates of this page in every locale #}
+    {% include 'partials/_hreflang.twig' ignore missing %}
+{% endblock seo %}
+
+{% block main %}
+    {# Plain arrays: a key set to ~ in theme.yaml throws on access in Bolt's collections. #}
+    {% set contact = config.get('theme/contact') %}
+    {% set contact = contact.toArray is defined ? contact.toArray() : contact|default({}) %}
+    {% set legal = config.get('theme/legal') %}
+    {% set legal = legal.toArray is defined ? legal.toArray() : legal|default({}) %}
+    {% set link = 'text-accent underline underline-offset-2 hover:text-accent-hover' %}
+    {% set input = 'mt-2 block w-full rounded-sm border bg-canvas px-4 py-2.5 text-body text-ink focus-visible:outline-2 focus-visible:outline-offset-2' %}
+    {% set fields = [
+        { name: 'name', type: 'text', autocomplete: 'name', hint: false },
+        { name: 'contract', type: 'textarea', autocomplete: 'off', hint: true },
+        { name: 'email', type: 'email', autocomplete: 'email', hint: false },
+    ] %}
+
+    {# The cookie banner does not cover this page: withdrawing has to be easy to reach. #}
+    <div data-cookie-banner-defer hidden></div>
+
+    <div class="wrapper px-edge py-section font-body">
+        <div class="mx-auto max-w-2xl leading-relaxed text-ink">
+            {% if state == 'sent' %}
+                <h1 class="font-display text-section font-semibold">{{ __('legal.withdrawal_form.sent_title') }}</h1>
+                <p class="mt-4" role="status">
+                    {{ __(receipt.confirmed ? 'legal.withdrawal_form.sent_text' : 'legal.withdrawal_form.sent_unconfirmed', { '%email%': values.email|e }) }}
+                </p>
+                <dl class="mt-8 space-y-4 rounded-md bg-surface p-5 sm:p-6">
+                    {% for label, value in {
+                        reference: receipt.reference,
+                        sent_at: receipt.sent_at,
+                        name: values.name,
+                        contract: values.contract,
+                        email: values.email,
+                    } %}
+                        <div>
+                            <dt class="text-sm text-ink-2">{{ __('legal.withdrawal_form.' ~ label) }}</dt>
+                            <dd class="whitespace-pre-line wrap-break-word font-semibold">{{ value }}</dd>
+                        </div>
+                    {% endfor %}
+                </dl>
+            {% else %}
+                <h1 class="font-display text-section font-semibold">{{ __('legal.withdrawal_form.title') }}</h1>
+                <p class="mt-4">
+                    {{ __('legal.withdrawal_form.intro') }}
+                    {% if legal.terms_url|default(null) %}
+                        <a href="{{ locale_link(legal.terms_url) }}" class="{{ link }}">{{ __('legal.withdrawal_form.terms') }}</a>
+                    {% endif %}
+                </p>
+
+                {% if state == 'failed' or errors is not empty %}
+                    <div role="alert" class="mt-8 rounded-md border-2 border-ink bg-surface p-5">
+                        <p class="font-semibold">{{ __(state == 'failed' ? 'legal.withdrawal_form.failed_title' : 'legal.withdrawal_form.error_title') }}</p>
+                        {% if state == 'failed' %}
+                            <p class="mt-2">{{ __('legal.withdrawal_form.failed_text') }}</p>
+                            <p class="mt-2">
+                                {{ [contact.name|default(''), contact.address|default('')]|filter(part => part)|join(', ') }}
+                                {% if contact.email|default(null) %}<br><a href="mailto:{{ contact.email }}" class="{{ link }}">{{ contact.email }}</a>{% endif %}
+                            </p>
+                        {% else %}
+                            <ul class="mt-2 list-disc space-y-1 pl-5">
+                                {% for field, error in errors %}
+                                    <li>{% if field == 'form' %}{{ __(error) }}{% else %}<a href="#withdrawal-{{ field }}" class="{{ link }}">{{ __(error) }}</a>{% endif %}</li>
+                                {% endfor %}
+                            </ul>
+                        {% endif %}
+                    </div>
+                {% endif %}
+
+                {# novalidate: the server's messages are translated and stay on the page; the browser's do not. #}
+                <form method="post" class="mt-8 space-y-6" novalidate>
+                    <p>{{ __('legal.withdrawal_form.statement') }}</p>
+                    {% for field in fields %}
+                        {% set id = 'withdrawal-' ~ field.name %}
+                        {% set error = errors[field.name]|default(null) %}
+                        {% set described = [field.hint ? id ~ '-hint' : '', error ? id ~ '-error' : '']|filter(part => part)|join(' ') %}
+                        <div>
+                            <label for="{{ id }}" class="font-semibold">{{ __('legal.withdrawal_form.' ~ field.name) }}</label>
+                            {% if field.hint %}
+                                <p id="{{ id }}-hint" class="text-sm text-ink-2">{{ __('legal.withdrawal_form.' ~ field.name ~ '_hint') }}</p>
+                            {% endif %}
+                            {% if field.type == 'textarea' %}
+                                <textarea id="{{ id }}" name="{{ field.name }}" rows="4" required maxlength="{{ limits[field.name] }}" autocomplete="{{ field.autocomplete }}"
+                                          {% if described %}aria-describedby="{{ described }}"{% endif %} {% if error %}aria-invalid="true"{% endif %}
+                                          class="{{ input }} {{ error ? 'border-ink' : 'border-ink-3' }}">{{ values[field.name]|default('') }}</textarea>
+                            {% else %}
+                                <input id="{{ id }}" type="{{ field.type }}" name="{{ field.name }}" value="{{ values[field.name]|default('') }}" required maxlength="{{ limits[field.name] }}" autocomplete="{{ field.autocomplete }}"
+                                       {% if described %}aria-describedby="{{ described }}"{% endif %} {% if error %}aria-invalid="true"{% endif %}
+                                       class="{{ input }} {{ error ? 'border-ink' : 'border-ink-3' }}">
+                            {% endif %}
+                            {% if error %}<p id="{{ id }}-error" class="mt-1 text-sm font-semibold">{{ __(error) }}</p>{% endif %}
+                        </div>
+                    {% endfor %}
+                    {# For robots that fill in every field. #}
+                    <div class="sr-only" aria-hidden="true">
+                        <label for="withdrawal-extra">{{ __('legal.withdrawal_form.extra') }}</label>
+                        <input id="withdrawal-extra" type="text" name="extra" tabindex="-1" autocomplete="off">
+                    </div>
+                    {% include 'components/ui/button.twig' with {
+                        label: __('legal.withdrawal_form.submit'),
+                        type: 'submit',
+                        size: 'lg'
+                    } only %}
+                    {% include 'partials/_privacy-form-note.twig' ignore missing with { purpose: 'contract' } %}
+                </form>
+            {% endif %}
+        </div>
+    </div>
+{% endblock main %}

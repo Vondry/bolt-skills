@@ -35,7 +35,7 @@ legal:
   # EC — contracts concluded on the website (cart, paid booking, subscription)
   online_contracts: false
   terms_url: ~                          # EC-02: '/obchodni-podminky'
-  withdrawal_url: ~                     # EC-05 (from 1. 1. 2027): page with the „Odstoupit od smlouvy“ form
+  withdrawal_url: ~                     # EC-05 (from 1. 1. 2027): '/odstoupeni-od-smlouvy', the form scaffold.sh installs
   microenterprise: true                 # EC-06: < 10 employees and turnover or balance sheet ≤ EUR 2 M (EAA exemption)
 
   # SP-06 — reviews / testimonials shown on the site. verification: how they are checked

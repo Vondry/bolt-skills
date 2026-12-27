@@ -1,0 +1,22 @@
+# config/packages/legal_withdrawal.yaml (bolt-legal-cz, EC-05)
+#
+# Settings of the withdrawal form, src/Controller/WithdrawalController.php.
+
+parameters:
+  # Mailbox that receives withdrawals. ~ = contact.email of theme.yaml. Somebody has to read it every
+  # working day: the 14 days for returning the money start with the consumer's e-mail, not with yours.
+  legal_withdrawal.to: ~
+
+  # Sender of both e-mails. ~ = the same address. Set it when MAILER_DSN may send only as its own account.
+  legal_withdrawal.from: ~
+
+framework:
+  rate_limiter:
+    # Per visitor (IP address) and per e-mail address that gets a confirmation. Generous on purpose:
+    # a household or an office shares one address, and a refused withdrawal is worse than a spam mail.
+    legal_withdrawal:
+      policy: sliding_window
+      limit: 10
+      interval: '1 hour'
+      # No symfony/lock needed: two requests at the same moment may both pass.
+      lock_factory: ~
