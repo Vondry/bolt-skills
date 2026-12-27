@@ -38,10 +38,14 @@ HAS_INDEX_PHP_REDIRECT=""
 # -------------------------------------------------------------
 echo -n "[1/6] Checking root .htaccess... "
 
-if [ ! -f "$ROOT_HTACCESS" ]; then
+if [ ! -f "$ROOT_HTACCESS" ] && grep -qsE '^[[:space:]]*RewriteRule[[:space:]]+\(\.\*\)[[:space:]]+https://%\{HTTP_HOST\}/\$1' "$PUBLIC_HTACCESS"; then
+    # Document root on public/ (SKILL.md Step 1): the redirects live in public/.htaccess instead.
+    echo "PASSED (no root file: public/.htaccess redirects to HTTPS, so the document root is public/)"
+elif [ ! -f "$ROOT_HTACCESS" ]; then
     echo "FAILED"
-    echo "  Error: Root .htaccess file does not exist at $BASE_DIR/.htaccess"
-    echo "  (Not needed when the vhost's document root is public/ — then skip this skill's root check.)"
+    echo "  Error: Root .htaccess file does not exist at $BASE_DIR/.htaccess (examples/root.htaccess)."
+    echo "  When the vhost's document root is public/, put the canonical-host and HTTPS rules into"
+    echo "  public/.htaccess instead (SKILL.md Step 1, \"Document root on public/\")."
     FAILED=1
 else
     HAS_REWRITE_ENGINE=$(grep -i -E "^\s*RewriteEngine\s+on" "$ROOT_HTACCESS" || true)
@@ -233,9 +237,13 @@ if [ -f "$PUBLIC_HTACCESS" ]; then
             "backup.bak"
             ".user.ini"
             "error.log"
+            "dump.sql~"
+            ".htpasswd"
         )
 
-        REGEX_PATTERN=$(echo "$FILESMATCH_LINE" | sed -E 's/.*<FilesMatch "([^"]+)".*/\1/')
+        REGEX_PATTERN=$(echo "$FILESMATCH_LINE" | sed -E 's/.*<FilesMatch "([^"]+)".*/\1/; s/^\(\?i\)//')
+        # .DS_Store and other hidden files may be covered by the rule for "^\." instead.
+        grep -qE 'FilesMatch[[:space:]]+"\^\\\."' "$PUBLIC_HTACCESS" && REGEX_PATTERN="$REGEX_PATTERN|^\\."
 
         MATCH_ERRORS=0
         for sample in "${SAMPLE_BLOCKED[@]}"; do
@@ -316,8 +324,14 @@ if [ -f "$PUBLIC_HTACCESS" ]; then
         echo "  WARNING: public/.htaccess runs any PHP file in public/ (add: $PHP_RULE_FIX, Step 2)"
         WARNINGS=$((WARNINGS + 1))
     fi
-    if ! grep -qE "FilesMatch[[:space:]]+\"\^\\\\\.env" "$PUBLIC_HTACCESS"; then
-        echo "  WARNING: public/.htaccess does not deny .env* files (add: <FilesMatch \"^\\.env\"> Require all denied </FilesMatch>)"
+    if ! grep -qE "FilesMatch[[:space:]]+\"\^\\\\\.(env)?\"" "$PUBLIC_HTACCESS"; then
+        echo "  WARNING: public/.htaccess does not deny hidden files such as .env (add: <FilesMatch \"^\\.\"> Require all denied </FilesMatch>)"
+        WARNINGS=$((WARNINGS + 1))
+    fi
+    # A backup.zip or dump.sql.gz in public/ is the whole site or its database.
+    if ! grep -E '^[[:space:]]*RewriteRule' "$PUBLIC_HTACCESS" | grep -qE '\\\.\(zip\|'; then
+        echo "  WARNING: archives left in public/ (backup.zip, dump.sql.gz) can be downloaded — add the RewriteRule"
+        echo "           for archives from examples/public.htaccess (SKILL.md Step 3)"
         WARNINGS=$((WARNINGS + 1))
     fi
 else

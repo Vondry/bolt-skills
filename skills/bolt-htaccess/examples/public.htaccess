@@ -13,11 +13,12 @@ AddDefaultCharset UTF-8
 # sources, configuration, dumps and backups are never served, wherever they end up. The theme,
 # uploads and thumbnails are protected more strictly by the allowlist in the mod_rewrite block.
 <IfModule mod_authz_core.c>
-    <FilesMatch "(\.(twig|ya?ml|neon|lock|ts|md|psd|ini|sql|sqlite3?|bak|old|orig|swp|log|sh|dist)|^\.DS_Store|^(composer|package|package-lock|tsconfig)\.json|\.config\.[cm]?js)$">
+    <FilesMatch "(?i)(\.(twig|ya?ml|neon|lock|ts|md|psd|ini|inc|sql|sqlite3?|db|bak|old|orig|save|swp|log|sh|dist|pem|key)|~|^(composer|package|package-lock|tsconfig|auth)\.json|\.config\.[cm]?js)$">
         Require all denied
     </FilesMatch>
-    # Environment files (.env, .env.local, …) must never be served, wherever they end up.
-    <FilesMatch "^\.env">
+    # Hidden files must never be served, wherever they end up: .env, .env.local, .htpasswd,
+    # .git-credentials, .DS_Store. Files inside the folder .well-known/ are not affected.
+    <FilesMatch "^\.">
         Require all denied
     </FilesMatch>
 </IfModule>
@@ -131,6 +132,10 @@ AddDefaultCharset UTF-8
     # passes the files/ allowlist below. .phtml, .php5, .phar … run as PHP on many hosts.
     RewriteCond $0 !^index\.php$
     RewriteRule \.(php\d*|phtml|phar|pht|phps)(/|$) - [NC,F,L]
+
+    # Archives outside the folders below: a backup.zip or dump.sql.gz left in public/ is the whole site or
+    # its database. Not in the FilesMatch above, because files/ may hold .zip and .tgz downloads.
+    RewriteRule ^(?!files/).*\.(zip|tgz|tar|gz|bz2|xz|zst|7z|rar)$ - [NC,F,L]
 
     # Allowlist: in the folders that mix public files with sources or uploads, only known static
     # files are served and everything else is 403 — a forgotten file type stays private.
