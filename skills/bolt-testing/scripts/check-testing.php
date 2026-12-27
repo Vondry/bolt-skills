@@ -74,6 +74,17 @@ if ($envTest === null) {
         ? out('PASS', '.env.test sets APP_DEBUG=1 (.env is production, debug off)')
         : out('WARN', '.env.test: APP_DEBUG=1 missing — with .env at APP_DEBUG=0 the test container is not rebuilt after a change');
 }
+$neon = read($project . '/phpstan.dist.neon');
+if ($neon !== null) {
+    $script = (string) (json_decode((string) read($project . '/composer.json'), true)['scripts']['phpstan'] ?? '');
+    $own = preg_match('/analyse\b.*\s(src|tests)\b/', $script) === 1;
+    $covered = $own ? preg_match('/analyse\b.*\stests\b/', $script) === 1 : preg_match('/^\s*-\s*tests\b/m', $neon) === 1;
+    $covered
+        ? out('PASS', 'static analysis covers tests/')
+        : out('WARN', $own
+            ? 'composer script phpstan names its own paths without tests — remove them, the paths belong in phpstan.dist.neon (Step 1)'
+            : 'phpstan.dist.neon does not list tests — bash scripts/scaffold.sh adds it (Step 1)');
+}
 is_file($project . '/tests/bootstrap.php') ? out('PASS', 'tests/bootstrap.php') : out('FAIL', 'tests/bootstrap.php missing — copy examples/tests/bootstrap.php');
 
 // ---------------------------------------------------------------------------------------------------------------

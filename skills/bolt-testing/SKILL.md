@@ -49,7 +49,7 @@ Rules for the suites:
 
 - **CI needs no secret and no database.** Every non-secret value the tests read goes into `.env.test` (trusted hosts, `LOCK_DSN`, a test `ALTCHA_HMAC_KEY` …); a test that needs a database uses SQLite in memory (`DATABASE_URL='sqlite:///:memory:'` in `.env.test`) and creates the schema it needs. A test never opens `var/data`.
 - **Turn off the translator's auto-add** before writing request tests (`bolt-theme-templates` section 4): with it on, every request a test makes writes the strings it could not translate into `translations/`.
-- **Static analysis covers `tests/`** (`composer phpstan` on `src tests`, `bolt-code-quality`).
+- **Static analysis covers `tests/`**: `scaffold.sh` adds `tests` to the `paths` of `phpstan.dist.neon` (`bolt-code-quality`; its `ecs.php` finds the folder by itself). The composer script names no path — one on the command line would replace that list. `verify.sh` warns when the tests are not analysed.
 
 ## Step 2: The production smoke test
 

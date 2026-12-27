@@ -48,6 +48,12 @@ copy tests/Smoke/ProductionSmokeTest.php tests/Smoke/ProductionSmokeTest.php 1
 copy tests/Smoke/router.php tests/Smoke/router.php 1
 copy tests/Smoke/smoke-pages.yaml tests/Smoke/smoke-pages.yaml 0
 
+# Static analysis covers tests/ too (bolt-code-quality keeps the paths in phpstan.dist.neon).
+if [ -f phpstan.dist.neon ] && grep -qE '^[[:space:]]*-[[:space:]]*src([[:space:]]|$)' phpstan.dist.neon && ! grep -qE '^[[:space:]]*-[[:space:]]*tests([[:space:]]|$)' phpstan.dist.neon; then
+    awk '{ print } !done && /^[[:space:]]*-[[:space:]]*src([[:space:]]|$)/ { match($0, /^[[:space:]]*/); print substr($0, 1, RLENGTH) "- tests"; done = 1 }' phpstan.dist.neon > phpstan.dist.neon.new && mv phpstan.dist.neon.new phpstan.dist.neon
+    echo "  updated  phpstan.dist.neon (paths: tests)"
+fi
+
 grep -q '<testsuite name="smoke">' phpunit.dist.xml || echo "  next     phpunit.dist.xml: add the \"smoke\" suite and defaultTestSuite (SKILL.md Step 2)"
 grep -q '"smoke"' composer.json || echo "  next     composer.json scripts: \"smoke\": \"@php vendor/bin/phpunit --testsuite smoke\" (SKILL.md Step 4)"
 [ -f Makefile ] && ! grep -q '^smoke:' Makefile && echo "  next     Makefile: add the targets of $EXAMPLES/Makefile_snippet"
