@@ -114,6 +114,8 @@ The page orchestrators themselves (`pages/product/…`) and their components are
 products:
   name: Produkty
   singular_name: Produkt
+  slug: products            # the slug the templates query; bolt-contenttypes rule 9
+  singular_slug: product
   fields:
     title: { type: text, class: large, allow_html: false, sanitise: false, required: true }   # plain text: bolt-contenttypes rule 7
     slug: { type: slug, uses: [ title ] }
@@ -146,113 +148,11 @@ Pointing `listing_template` / `record_template` directly at `pages/product/produ
 ### C. Listing Page Orchestrator (`pages/product/product.twig`)
 Composes pure components and page-scoped components; the only markup is layout wrappers:
 
-```twig
-{% extends 'partials/_master.twig' %}
-{% import 'macros.twig' as macros %}
-
-{% block main %}
-    <div class="wrapper px-edge">
-        {% include 'components/ui/breadcrumbs.twig' with { items: [ { label: __('products.title') } ] } %}
-    </div>
-
-    <section aria-labelledby="products-listing-title" class="wrapper px-edge pb-section">
-        {% include 'components/ui/section-header.twig' with {
-            title: __('products.title'),
-            title_id: 'products-listing-title',
-            eyebrow: __('products.eyebrow'),
-            lead: __('products.perex'),
-            heading_level: 1,
-            layout: 'center'
-        } %}
-
-        {% if records|length > 0 %}
-            {# role="list" keeps list semantics in Safari when list-style is removed #}
-            <ul role="list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8">
-                {% for item in records %}
-                    <li class="flex">
-                        {% include 'components/ui/card.twig' with {
-                            title: item|title,
-                            href: item|link,
-                            image: item.image|default(null),
-                            description: item.teaser|default(item|excerpt(100)),
-                            price: item.price is defined and item.price ? macros.formatPrice(item.price) : null,
-                            badge_markup: include('pages/product/components/stock-badge.twig', { stock: item.stock|default(0) }),
-                        } %}
-                    </li>
-                {% endfor %}
-            </ul>
-
-            {# Bolt's pager() with the theme's accessible pagination template #}
-            {{ pager(records, template = 'components/ui/pagination.twig') }}
-        {% else %}
-            {% include 'components/ui/empty-state.twig' with {
-                title: __('products.empty_title'),
-                message: __('products.empty_message')
-            } %}
-        {% endif %}
-    </section>
-
-    {% include 'containers/contact/_contact-banner.twig' %}
-{% endblock main %}
-```
+→ [`bolt-theme-templates/examples/pages/product/product.twig`](../bolt-theme-templates/examples/pages/product/product.twig) — breadcrumbs, a `section-header` as the page's `<h1>`, a grid of `card.twig` over `records`, `pager()` with the theme's pagination template, an empty state and the contact banner container.
 
 ### D. Record Detail Orchestrator (`pages/product/product.record.twig`)
-```twig
-{% extends 'partials/_master.twig' %}
-{% import 'macros.twig' as macros %}
 
-{% block main %}
-    <div class="wrapper px-edge flex items-center justify-between gap-4">
-        {% include 'components/ui/breadcrumbs.twig' with {
-            items: [ { label: __('products.title'), href: '/produkty' }, { label: record|title } ]
-        } %}
-        {{ macros.edit(record) }}
-    </div>
-
-    <article class="wrapper px-edge py-10 lg:py-16">
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 items-start">
-            {# One PhotoSwipe gallery for the main image (and thumbnails, if any) #}
-            <div class="photoswipe-gallery">
-                {% if record.image is not empty %}
-                    {% include 'components/ui/picture.twig' with {
-                        image: record.image, alt: record|title, aspect: 'aspect-4/3', loading: 'eager', pswp: true
-                    } %}
-                {% else %}
-                    <div class="aspect-4/3 flex items-center justify-center bg-surface text-ink-3">{{ __('products.no_image') }}</div>
-                {% endif %}
-            </div>
-
-            <div class="flex flex-col gap-6">
-                {% include 'pages/product/components/stock-badge.twig' with { stock: record.stock|default(0) } %}
-
-                <h1 class="font-display text-section font-semibold text-ink">{{ macros.typo(record|title) }}</h1>
-
-                {% if record.price is defined and record.price is not empty %}
-                    <p class="font-display text-section font-semibold text-accent">{{ macros.formatPrice(record.price) }}</p>
-                {% endif %}
-
-                {% if record.teaser is defined and record.teaser is not empty %}
-                    <p class="text-lead text-ink-2 leading-relaxed">{{ record.teaser }}</p>
-                {% endif %}
-
-                {# '#kontakt' scrolls to the contact section; or open a contact page with the
-                   product preselected: '/kontakt?produkt=' ~ record.slug #}
-                {% include 'components/ui/button.twig' with {
-                    label: __('products.inquire_cta'), href: '#kontakt', variant: 'primary', size: 'lg'
-                } %}
-
-                {# Redactor/article output is already safe HTML; .cms-redactor styles it (bolt-tailwind-theme).
-                   Do not use Tailwind's `prose` classes: the typography plugin is not installed. #}
-                {% if record.body is defined and record.body is not empty %}
-                    <div class="pt-6 border-t border-stroke cms-redactor">{{ record.body }}</div>
-                {% endif %}
-            </div>
-        </div>
-    </article>
-
-    {% include 'containers/contact/_contact-section.twig' %}
-{% endblock main %}
-```
+→ [`bolt-theme-templates/examples/pages/product/product.record.twig`](../bolt-theme-templates/examples/pages/product/product.record.twig) — breadcrumbs back to the listing, the editor's pencil, a PhotoSwipe gallery with the main image, stock badge, title, price and teaser, the Redactor body in `.cms-redactor`, and the contact section container.
 
 ---
 
@@ -261,36 +161,9 @@ Composes pure components and page-scoped components; the only markup is layout w
 The theme directory encapsulates its own Node.js build environment using **Tailwind CSS v4 CLI** and **Rollup** for bundling TypeScript without heavy Webpack/Vite runtime overhead.
 
 ### A. `package.json`
-```json
-{
-  "name": "THEME_NAME",
-  "version": "1.0.0",
-  "scripts": {
-    "watch:css": "npx @tailwindcss/cli --input ./css/tailwind/index.css --output ./css/index.css --minify --watch",
-    "watch:js": "rollup -c --watch",
-    "dev": "concurrently \"npm run watch:css\" \"npm run watch:js\"",
-    "build:css": "npx @tailwindcss/cli --input ./css/tailwind/index.css --output ./css/index.css --minify",
-    "build:js": "rollup -c",
-    "prod": "npm run build:css && npm run build:js"
-  },
-  "license": "ISC",
-  "devDependencies": {
-    "@rollup/plugin-node-resolve": "^16.0.3",
-    "@rollup/plugin-terser": "^1.0.0",
-    "@rollup/plugin-typescript": "^12.3.0",
-    "@tailwindcss/cli": "^4.3.3",
-    "@tailwindcss/postcss": "^4.3.3",
-    "concurrently": "^10.0.5",
-    "rollup": "^4.64.1",
-    "tailwindcss": "^4.3.3",
-    "tslib": "^2.8.1",
-    "typescript": "^6.0.3"
-  },
-  "dependencies": {
-    "photoswipe": "^5.4.4"
-  }
-}
-```
+
+→ [`examples/package.json`](examples/package.json)
+
 The production build script is **`prod`** (`build:css` + `build:js`); there is no `build` script.
 
 ### B. Tailwind CSS v4 Scanning Safeguards & Baseline Tokens (`css/tailwind/index.css`)
