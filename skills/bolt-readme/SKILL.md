@@ -22,7 +22,7 @@ secrets live.
 handover — the reasoning. `README.md` is the overview and the how-to: it states facts and links to `AGENTS.md` for the
 why. Neither repeats the other; neither is a change log (`git log` is).
 
-**When.** The last step of a build — WORKFLOWS 8.6, after everything else passes — and again whenever a change makes it
+**When.** The last step of a build — WORKFLOWS 8.5, after everything else passes — and again whenever a change makes it
 wrong: the verification fails when ContentTypes, the theme folder, `make` targets or linked files no longer match.
 
 ---
