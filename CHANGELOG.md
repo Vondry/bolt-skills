@@ -10,6 +10,7 @@ All notable changes to `tomvondracek/bolt-skills`. Versions follow [Semantic Ver
 
 ### Fixed
 - `bolt-auth-screens`: on a project without `symfony/lock` — a stock `bolt/project` has none — the scaffold wrote rate limiters that stop the container from compiling, so every page and `bin/console` failed. The full workflow hid it, because the request analytics extension installs the package. `scaffold.sh` now checks for `symfony/rate-limiter` and `symfony/lock` first and changes nothing until they are installed; `verify.sh` names the missing package.
+- `bolt-legal-cz`: the check of the „Odstoupit od smlouvy“ control (mandatory from 1. 1. 2027) passed when the link led to a 404, because the footer partial prints the link for any `withdrawal_url`. `check-site.php` now follows the control and fails when its page does not answer 200 or holds no withdrawal form (a newsletter form does not count) and when it only opens an e-mail; a missing „Potvrdit odstoupení od smlouvy“ button is a warning.
 
 ### Migrating a project
 - `public/.htaccess`: replace the sandbox `<If>` with the two `Header` lines and the `RewriteRule ^thumbs/ - [E=BOLT_THUMB:1]` rule of `skills/bolt-htaccess/examples/public.htaccess`, upload the file, then `BOLT_BASE_URL=https://… bash vendor/tomvondracek/bolt-skills/skills/bolt-htaccess/scripts/verify.sh`.

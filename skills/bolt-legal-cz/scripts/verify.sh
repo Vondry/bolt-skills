@@ -90,7 +90,8 @@ else
             EXPECT_NAME:*) EXPECT_NAME="${line#EXPECT_NAME:}"; EXPECT_NAME="${EXPECT_NAME# }" ;;
             *) [ -n "$line" ] && warn "$line" ;;
         esac
-    done < <(php "$SCRIPT_DIR/check-legal.php" "$THEME_DIR/theme.yaml" $DRAFT $ARES 2>&1)
+    # A checker that dies prints no FAIL line: without this, a crash would count as a pass.
+    done < <(php "$SCRIPT_DIR/check-legal.php" "$THEME_DIR/theme.yaml" $DRAFT $ARES 2>&1 || { s=$?; [ "$s" -le 1 ] || echo "FAIL: check-legal.php stopped with exit status $s — what follows its last line above was not checked."; })
 fi
 echo "  INFO: profile — operator $OPERATOR, consumers $CONSUMERS, online contracts $ONLINE, reviews $REVIEWS"
 
@@ -207,7 +208,7 @@ if curl -s --max-time 10 "$BASE_URL" > /dev/null 2>&1; then
             OK:*) pass "${line#OK: }" ;;
             INFO:*) echo "  INFO: ${line#INFO: }" ;;
         esac
-    done < <(php "$SCRIPT_DIR/check-site.php" "${SITE_ARGS[@]}" 2>&1 || true)
+    done < <(php "$SCRIPT_DIR/check-site.php" "${SITE_ARGS[@]}" 2>&1 || { s=$?; [ "$s" -le 1 ] || echo "FAIL: check-site.php stopped with exit status $s — what follows its last line above was not checked."; })
 else
     echo "  SKIPPED: $BASE_URL not reachable (set BOLT_BASE_URL / verify-all.sh --base-url=…)."
 fi
