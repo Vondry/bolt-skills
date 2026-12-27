@@ -329,16 +329,26 @@ Bolt 6: the skills target 6, and Bolt 5's `security.yaml` has no login throttlin
 
 ## Step 9: Optional Extras
 
-* **Restrict the admin by IP or HTTP basic auth** (sites edited from a fixed office IP). In `public/.htaccess`, before the rewrite block:
+* **Restrict the admin by IP or HTTP basic auth** (sites edited from a fixed office IP). In `public/.htaccess`, inside the rewrite block, right after the rule that lets only `index.php` run PHP:
   ```apache
-  <If "%{REQUEST_URI} =~ m#^(/public)?(/[a-z]{2})?/bolt(/|$)#">
-      Require ip 203.0.113.10
+      # The admin only from these addresses (one -R per address or range).
+      RewriteCond expr "! -R '203.0.113.10' && ! -R '2001:db8:1::/48'"
+      RewriteRule ^([a-z]{2}(_[A-Z]{2})?/)?bolt(/|$) - [F,L]
+  ```
+  A `RewriteRule` in `public/.htaccess` sees the path relative to `public/`, decoded, on every hosting layout. Do not use `<If "%{REQUEST_URI} =~ …">` with `Require ip` (older versions of this step): on a host that serves the domain from a subfolder (WEDOS: `/domains/<domain>/public/…`) the pattern never matches and **the admin stays open to everyone, without an error**. Check it from another network (a phone without Wi-Fi): `/bolt/login` must answer 403. Behind a proxy Apache sees the proxy's address, so the host needs `mod_remoteip` first.
+
+  For basic auth the condition is the path again, so it has to allow for the subfolder:
+  ```apache
+  <If "%{REQUEST_URI} =~ m#^(/domains/[^/]+)?(/public)?(/[a-z]{2}(_[A-Z]{2})?)?/bolt(/|$)#">
+      AuthType Basic
+      AuthName "Admin"
+      AuthUserFile /absolute/path/outside/public/.htpasswd
+      Require valid-user
   </If>
   ```
-  For basic auth use `AuthType Basic` with an `AuthUserFile` outside `public/` (the absolute path comes from the host).
-* **Another admin path** (`bolt.backend_url: /spravce` in `config/services.yaml`) only cuts bot noise; it is not protection. Update the CSP matcher and the `<If>` above with it.
+* **Another admin path** (`bolt.backend_url: /spravce` in `config/services.yaml`) only cuts bot noise; it is not protection. Update the CSP matcher and the rules above with it.
 * **Two-factor authentication** is not covered: Bolt's custom login authenticator needs integration work with `scheb/2fa-bundle`.
-* **Docker / Nginx:** [`examples/docker/nginx_security.conf`](examples/docker/nginx_security.conf) mirrors the Apache allowlist and headers (mind the `add_header` inheritance note in it); [`examples/docker/php_security.ini`](examples/docker/php_security.ini) goes into `docker/php/conf.d/bolt.prod.ini`.
+* **Docker / Nginx:** [`examples/docker/nginx_security.conf`](examples/docker/nginx_security.conf) mirrors the Apache allowlist and headers, also for thumbnails Bolt renders (`location @thumbnail`: copy `fastcgi_pass` from your PHP location; mind the `add_header` inheritance note in it); [`examples/docker/php_security.ini`](examples/docker/php_security.ini) goes into `docker/php/conf.d/bolt.prod.ini`.
 
 ---
 
@@ -353,7 +363,7 @@ Without a reachable `BOLT_BASE_URL` only the file checks run.
 | # | Checks | Fails when |
 | :- | :--- | :--- |
 | 1 | `.env`, `.env.local`, `.env.local.php` | `.env` says `APP_ENV=dev` / `APP_DEBUG=1`, `APP_SECRET` in `.env` is empty or a placeholder, `.env.local` is tracked (warnings: `.env.local` overrides `APP_SECRET`, or sets `APP_DEBUG=1` without `APP_ENV=dev`) |
-| 2 | Framework config (all `config/packages/*.yaml` merged for prod) | `trusted_hosts: ~`, fragments / ESI on, session cookie not secure |
+| 2 | Framework config (all `config/packages/*.yaml` merged for prod) | `trusted_hosts: ~` or missing, `cookie_httponly: false` (warnings: fragments / ESI on, session cookie not `secure`, lifetime over a day, shared session folder, no trusted proxies setting) |
 | 3 | `security.yaml`, remember-me lifetime, password policy | no `login_throttling` |
 | 4 | Bolt `config.yaml` | dangerous upload types (`html`, `js`, `twig`, `php`, …), `verify_peer: false` |
 | 5 | `permissions.yaml` | — (warnings: file editor for config / themes, developer role assignable) |
