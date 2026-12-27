@@ -14,6 +14,7 @@ All notable changes to `tomvondracek/bolt-skills`. Versions follow [Semantic Ver
 
 ### Added
 - `bolt-tailwind-theme`: `scripts/check-contrast.php` computes the WCAG contrast of the colour tokens (hex, `rgb()`, `oklch()`); `verify.sh` step 6 fails on text below 4.5:1 and warns about focus rings, field borders and the accent as text.
+- `bolt-legal-cz`: the withdrawal form „Odstoupit od smlouvy“ (§ 1830a OZ, mandatory from 1 January 2027). `scaffold.sh --consumers --online-contracts` installs a controller, a page, settings and Czech / English texts: the statement goes to the operator, its text with the date and time of sending to the consumer. No cookie and no database; when the mail cannot be sent the page says so instead of confirming. `verify.sh` has a step for it. A project with a form of its own keeps it.
 
 ### Changed
 - Shorter `SKILL.md` files: code that repeated a file of `examples/` is replaced by a link to it (`bolt-theme-templates`, `bolt-menu`, `bolt-runtime-extensions`, `bolt-code-quality`, `bolt-tailwind-theme`, `bolt-theme-init`, `bolt-extension-setup`, `bolt-helper-pages`, `bolt-contenttypes` — about 2,500 lines). The copies had drifted: the documented stock badge printed its count without `|e`, the product breadcrumb had a fixed `/produkty`. Every `SKILL.md` is now at most 500 lines.
@@ -45,6 +46,7 @@ All notable changes to `tomvondracek/bolt-skills`. Versions follow [Semantic Ver
 - A site that restricts `/bolt` by IP address: replace the `<If>` with the rule of `bolt-security-hardening` Step 9 and check from another network that `/bolt/login` answers 403. Nginx: take the `/thumbs/` and `@thumbnail` locations of `examples/docker/nginx_security.conf`.
 - Session cookie: with `LocaleGuardSubscriber` in place, delete the `PHPSESSID` item with the purpose „…pamatuje zvolený jazyk“ from `privacy.cookies` (keep it when a form with CSRF protection needs the session, with that purpose only) and add a changelog entry; no new consent is needed.
 - Static analysis: remove `src` from the end of the composer script `phpstan`, take `examples/ecs.php`, run `bolt-testing`'s `scaffold.sh` (adds `tests` to `phpstan.dist.neon`), then `make cscheck`.
+- **Sites that sell to consumers online, before 1 January 2027:** run `bolt-legal-cz`'s `scaffold.sh` with the same options as before, merge `examples/withdrawal/translations.<locale>.xlf`, set `legal.withdrawal_url: '/odstoupeni-od-smlouvy'` when it is empty, check that `MAILER_DSN` in `.env` sends, clear the cache, and send one withdrawal through the form.
 
 ## 1.25.0 — 2026-12-07
 

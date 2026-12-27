@@ -57,7 +57,7 @@ pass() { echo "  PASSED: $1"; }
 # -------------------------------------------------------------
 # 1. Active theme
 # -------------------------------------------------------------
-echo "[1/7] Active theme"
+echo "[1/8] Active theme"
 ACTIVE_THEME="default"
 if [ -f "$BOLT_CONFIG" ]; then
     FOUND_THEME=$(grep -E "^theme:" "$BOLT_CONFIG" | head -n 1 | awk '{print $2}' | tr -d '"' | tr -d "'")
@@ -73,7 +73,7 @@ pass "$ACTIVE_THEME ($THEME_DIR)"
 # -------------------------------------------------------------
 # 2. Data in theme.yaml (contact: identity, legal: profile)
 # -------------------------------------------------------------
-echo "[2/7] theme.yaml contact: and legal: data${ARES:+ (with ARES)}"
+echo "[2/8] theme.yaml contact: and legal: data${ARES:+ (with ARES)}"
 OPERATOR="unknown"; CONSUMERS=0; ONLINE=0; REVIEWS=0; EXPECT_ICO=""; EXPECT_NAME=""
 if [ ! -f "$THEME_DIR/theme.yaml" ]; then
     fail "$THEME_DIR/theme.yaml not found."
@@ -100,7 +100,7 @@ theme_twig() { find "$THEME_DIR" -name "*.twig" -not -path "*/node_modules/*" 2>
 # -------------------------------------------------------------
 # 3. Identity on every page (ID-05)
 # -------------------------------------------------------------
-echo "[3/7] Identity partial on every page"
+echo "[3/8] Identity partial on every page"
 PARTIAL="$THEME_DIR/partials/_legal-identity.twig"
 if [ -f "$PARTIAL" ]; then
     pass "partials/_legal-identity.twig present."
@@ -126,7 +126,7 @@ fi
 # -------------------------------------------------------------
 # 4. No legal facts typed into templates (AG-04), no ODR link (SP-02)
 # -------------------------------------------------------------
-echo "[4/7] Templates and catalogs"
+echo "[4/8] Templates and catalogs"
 HARDCODED=$(grep -rnE "I[ČC]O?[[:space:]]*:?[[:space:]]*[0-9]{8}" "$THEME_DIR" --include="*.twig" --exclude-dir=node_modules 2>/dev/null | grep -v "partials/_legal-identity.twig" || true)
 if [ -n "$HARDCODED" ]; then
     warn "IČO typed into a template — render it from theme.yaml contact.ico instead (AG-04):"
@@ -145,7 +145,7 @@ fi
 # -------------------------------------------------------------
 # 5. Reviews notice (SP-06)
 # -------------------------------------------------------------
-echo "[5/7] Reviews and testimonials"
+echo "[5/8] Reviews and testimonials"
 REVIEW_FILES=$(theme_twig | grep -iE "review|testimonial|recenz|referenc" | grep -v "_reviews-notice.twig" || true)
 if [ "$REVIEWS" = "1" ]; then
     [ -f "$THEME_DIR/partials/_reviews-notice.twig" ] || fail "partials/_reviews-notice.twig missing (SP-06)."
@@ -166,7 +166,7 @@ fi
 # -------------------------------------------------------------
 # 6. Translations
 # -------------------------------------------------------------
-echo "[6/7] Translations"
+echo "[6/8] Translations"
 REQUIRED_KEYS=$(grep -o 'name="[^"]*"' "$EXAMPLES_DIR/translations.cs.xlf" | sed 's/name="//; s/"$//' | grep -E "^legal\.")
 CS_XLF="translations/messages.cs.xlf"
 for catalog in translations/messages.*.xlf; do
@@ -186,9 +186,48 @@ done
 [ -f "$CS_XLF" ] || fail "$CS_XLF missing — the legal texts must exist in Czech (SP-07)."
 
 # -------------------------------------------------------------
-# 7. Live website
+# 7. Withdrawal form (EC-05), as shipped by scaffold.sh
 # -------------------------------------------------------------
-echo "[7/7] Live website"
+echo "[7/8] Withdrawal form"
+FORM="src/Controller/WithdrawalController.php"
+if [ "$ONLINE" != "1" ] || [ "$CONSUMERS" != "1" ]; then
+    pass "no contracts with consumers on the website — not required."
+elif [ ! -f "$FORM" ]; then
+    echo "  INFO: $FORM not installed — a form of the project's own is checked in step 8; scaffold.sh --online-contracts installs one."
+else
+    for file in "config/packages/legal_withdrawal.yaml" "$THEME_DIR/static-pages/withdrawal.twig"; do
+        [ -f "$file" ] && pass "$file present." || fail "$file missing — the form answers 500 without it (scaffold.sh copies it)."
+    done
+    grep -rqE "src/Controller" config/routes.yaml config/routes 2>/dev/null \
+        && pass "routes load src/Controller." || fail "config/routes.yaml does not load src/Controller — /odstoupeni-od-smlouvy is a 404."
+    grep -qE "^  withdrawal_url:[[:space:]]*['\"]?/odstoupeni-od-smlouvy['\"]?([[:space:]]|$)" "$THEME_DIR/theme.yaml" \
+        && pass "legal.withdrawal_url leads to the form." || fail "legal.withdrawal_url is not '/odstoupeni-od-smlouvy' — the footer does not link the form."
+    cmp -s "$EXAMPLES_DIR/withdrawal/WithdrawalController.php" "$FORM" \
+        || warn "$FORM differs from the skill's example — update it, or keep the change on purpose."
+    FORM_KEYS=$(grep -o 'name="[^"]*"' "$EXAMPLES_DIR/withdrawal/translations.cs.xlf" | sed 's/name="//; s/"$//')
+    for catalog in translations/messages.*.xlf; do
+        [ -f "$catalog" ] || continue
+        MISSING=""
+        for key in $FORM_KEYS; do
+            grep -q "name=\"$key\"" "$catalog" || MISSING="$MISSING $key"
+        done
+        [ -z "$MISSING" ] && pass "$catalog has every legal.withdrawal_form.* unit." \
+            || fail "$catalog is missing:$MISSING (merge examples/withdrawal/translations.<locale>.xlf)."
+    done
+    # .env carries the production values (bolt-security-hardening). The DSN holds a password: never print it.
+    DSN=$(grep -E "^MAILER_DSN=" .env 2>/dev/null | tail -n 1 | cut -d= -f2- | tr -d "\"'" || true)
+    case "$DSN" in
+        "") fail "MAILER_DSN is not set in .env — the form can send nothing and answers every withdrawal with an error (EC-05)." ;;
+        *null://*) fail "MAILER_DSN in .env is null:// — the form can send nothing and answers every withdrawal with an error (EC-05)." ;;
+        smtp://localhost|smtp://localhost/*|smtp://127.0.0.1) warn "MAILER_DSN in .env is the placeholder smtp://localhost — set the production mail server, or confirm that one runs there (EC-05)." ;;
+        *) pass "MAILER_DSN is set in .env (send one withdrawal to be sure it delivers)." ;;
+    esac
+fi
+
+# -------------------------------------------------------------
+# 8. Live website
+# -------------------------------------------------------------
+echo "[8/8] Live website"
 BASE_URL="${BOLT_BASE_URL:-http://127.0.0.1:8000}"
 # 10 s: a production site on a cold cache (or behind a CDN) often needs more than 2 s; a closed
 # port still fails at once.

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<xliff xmlns="urn:oasis:names:tc:xliff:document:2.0" version="2.0" srcLang="cs" trgLang="cs">
+  <file id="messages.cs">
+    <!-- bolt-legal-cz: the withdrawal form (EC-05), static-pages/withdrawal.twig and src/Controller/WithdrawalController.php -->
+    <unit id="legal_withdrawal_form_title" name="legal.withdrawal_form.title"><segment><source>legal.withdrawal_form.title</source><target>Odstoupení od smlouvy</target></segment></unit>
+    <unit id="legal_withdrawal_form_intro" name="legal.withdrawal_form.intro"><segment><source>legal.withdrawal_form.intro</source><target>Vyplňte jméno, smlouvu, od které odstupujete, a e-mail. Důvod uvádět nemusíte. Na e-mail Vám ihned přijde potvrzení s obsahem odstoupení a časem odeslání.</target></segment></unit>
+    <unit id="legal_withdrawal_form_terms" name="legal.withdrawal_form.terms"><segment><source>legal.withdrawal_form.terms</source><target>Podmínky a lhůta pro odstoupení</target></segment></unit>
+    <unit id="legal_withdrawal_form_statement" name="legal.withdrawal_form.statement"><segment><source>legal.withdrawal_form.statement</source><target>Oznamuji, že tímto odstupuji od níže uvedené smlouvy.</target></segment></unit>
+    <unit id="legal_withdrawal_form_name" name="legal.withdrawal_form.name"><segment><source>legal.withdrawal_form.name</source><target>Jméno a příjmení</target></segment></unit>
+    <unit id="legal_withdrawal_form_contract" name="legal.withdrawal_form.contract"><segment><source>legal.withdrawal_form.contract</source><target>Smlouva</target></segment></unit>
+    <unit id="legal_withdrawal_form_contract_hint" name="legal.withdrawal_form.contract_hint"><segment><source>legal.withdrawal_form.contract_hint</source><target>Číslo objednávky nebo smlouvy. Když ho nemáte, napište, co a kdy jste objednali.</target></segment></unit>
+    <unit id="legal_withdrawal_form_email" name="legal.withdrawal_form.email"><segment><source>legal.withdrawal_form.email</source><target>E-mail pro potvrzení</target></segment></unit>
+    <unit id="legal_withdrawal_form_extra" name="legal.withdrawal_form.extra"><segment><source>legal.withdrawal_form.extra</source><target>Toto pole nechte prázdné</target></segment></unit>
+    <unit id="legal_withdrawal_form_submit" name="legal.withdrawal_form.submit"><segment><source>legal.withdrawal_form.submit</source><target>Potvrdit odstoupení od smlouvy</target></segment></unit>
+    <unit id="legal_withdrawal_form_error_title" name="legal.withdrawal_form.error_title"><segment><source>legal.withdrawal_form.error_title</source><target>Odstoupení ještě nebylo odesláno</target></segment></unit>
+    <unit id="legal_withdrawal_form_error_name" name="legal.withdrawal_form.error_name"><segment><source>legal.withdrawal_form.error_name</source><target>Vyplňte jméno a příjmení.</target></segment></unit>
+    <unit id="legal_withdrawal_form_error_contract" name="legal.withdrawal_form.error_contract"><segment><source>legal.withdrawal_form.error_contract</source><target>Uveďte číslo objednávky nebo popište, co a kdy jste objednali.</target></segment></unit>
+    <unit id="legal_withdrawal_form_error_email" name="legal.withdrawal_form.error_email"><segment><source>legal.withdrawal_form.error_email</source><target>Zadejte platnou e-mailovou adresu, například jana@example.cz.</target></segment></unit>
+    <unit id="legal_withdrawal_form_error_too_long" name="legal.withdrawal_form.error_too_long"><segment><source>legal.withdrawal_form.error_too_long</source><target>Text je příliš dlouhý. Zkraťte ho prosím.</target></segment></unit>
+    <unit id="legal_withdrawal_form_error_retry" name="legal.withdrawal_form.error_retry"><segment><source>legal.withdrawal_form.error_retry</source><target>Odeslání se nezdařilo. Zkontrolujte údaje a odešlete formulář znovu.</target></segment></unit>
+    <unit id="legal_withdrawal_form_failed_title" name="legal.withdrawal_form.failed_title"><segment><source>legal.withdrawal_form.failed_title</source><target>Odstoupení se nepodařilo odeslat</target></segment></unit>
+    <unit id="legal_withdrawal_form_failed_text" name="legal.withdrawal_form.failed_text"><segment><source>legal.withdrawal_form.failed_text</source><target>Podnikatel ho nedostal. Pošlete ho prosím e-mailem nebo poštou na adresu níže, nebo to zkuste znovu později.</target></segment></unit>
+    <unit id="legal_withdrawal_form_sent_title" name="legal.withdrawal_form.sent_title"><segment><source>legal.withdrawal_form.sent_title</source><target>Odstoupení od smlouvy bylo odesláno</target></segment></unit>
+    <unit id="legal_withdrawal_form_sent_text" name="legal.withdrawal_form.sent_text"><segment><source>legal.withdrawal_form.sent_text</source><target>Potvrzení jsme poslali na %email%. Uschovejte si ho.</target></segment></unit>
+    <unit id="legal_withdrawal_form_sent_unconfirmed" name="legal.withdrawal_form.sent_unconfirmed"><segment><source>legal.withdrawal_form.sent_unconfirmed</source><target>Podnikatel odstoupení dostal, ale potvrzení na %email% se nepodařilo odeslat. Uložte si nebo vytiskněte tuto stránku.</target></segment></unit>
+    <unit id="legal_withdrawal_form_sent_at" name="legal.withdrawal_form.sent_at"><segment><source>legal.withdrawal_form.sent_at</source><target>Datum a čas odeslání</target></segment></unit>
+    <unit id="legal_withdrawal_form_reference" name="legal.withdrawal_form.reference"><segment><source>legal.withdrawal_form.reference</source><target>Označení</target></segment></unit>
+    <unit id="legal_withdrawal_form_operator" name="legal.withdrawal_form.operator"><segment><source>legal.withdrawal_form.operator</source><target>Podnikatel</target></segment></unit>
+    <unit id="legal_withdrawal_form_mail_operator_subject" name="legal.withdrawal_form.mail_operator_subject"><segment><source>legal.withdrawal_form.mail_operator_subject</source><target>Odstoupení od smlouvy %reference%</target></segment></unit>
+    <unit id="legal_withdrawal_form_mail_operator_intro" name="legal.withdrawal_form.mail_operator_intro"><segment><source>legal.withdrawal_form.mail_operator_intro</source><target>Zákazník odeslal na webu toto odstoupení od smlouvy:</target></segment></unit>
+    <unit id="legal_withdrawal_form_mail_operator_note" name="legal.withdrawal_form.mail_operator_note"><segment><source>legal.withdrawal_form.mail_operator_note</source><target>Zákazníkovi web posílá potvrzení o přijetí. Odpovědí na tento e-mail mu napíšete.</target></segment></unit>
+    <unit id="legal_withdrawal_form_mail_consumer_subject" name="legal.withdrawal_form.mail_consumer_subject"><segment><source>legal.withdrawal_form.mail_consumer_subject</source><target>Potvrzení o přijetí odstoupení od smlouvy %reference%</target></segment></unit>
+    <unit id="legal_withdrawal_form_mail_consumer_intro" name="legal.withdrawal_form.mail_consumer_intro"><segment><source>legal.withdrawal_form.mail_consumer_intro</source><target>Dobrý den, potvrzujeme, že jsme přijali Vaše odstoupení od smlouvy v tomto znění:</target></segment></unit>
+    <unit id="legal_withdrawal_form_mail_consumer_note" name="legal.withdrawal_form.mail_consumer_note"><segment><source>legal.withdrawal_form.mail_consumer_note</source><target>Uschovejte si tento e-mail. Dokládá obsah Vašeho odstoupení a čas, kdy jste ho odeslali.</target></segment></unit>
+  </file>
+</xliff>
