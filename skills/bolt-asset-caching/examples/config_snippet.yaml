@@ -5,9 +5,10 @@ thumbnails:
   default_image: [ 1000, 750 ]
   quality: 80
   cropping: crop
-  # Save generated thumbnails directly to public/thumbs/ on disk so subsequent
-  # requests are served directly by Apache/Nginx without invoking PHP/Symfony.
-  save_files: true
+  # bolt/core 6.0.1 – 6.1.x: false. These versions save a second copy of every thumbnail to a path no
+  # URL points to; it is never served and only fills the disk (SKILL.md Step 2). Set it to true once
+  # bolt/core saves thumbnails at the path of their URL (scripts/verify.sh says when).
+  save_files: false
   allow_upscale: false
 
 # The upload whitelist (accept_file_types / accept_media_types) is part of
