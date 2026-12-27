@@ -108,10 +108,18 @@ No fix is coming in 6.x: bolt/core PRs #3828 and #3829 were closed unmerged, and
 
 **Limit the variants: `src/ThumbnailGuardSubscriber.php`.** Bolt renders any size anybody asks for and keeps every result in `var/cache/thumbnails/<file>/`. A loop over `/thumbs/1x1/…`, `/thumbs/1x2/…` needs no login, writes a new file with each request and fills the disk of a shared host; one `/thumbs/9000x9000/…` ties up a PHP worker for seconds. Copy [`examples/ThumbnailGuardSubscriber.php`](examples/ThumbnailGuardSubscriber.php) to `src/` (autowired, no configuration):
 
-* a width or height above 3000 px is lowered to 3000;
+* a width or height above 3000 px is lowered to 3000 — also when a template asks for it (see below);
 * after each thumbnail response only the newest 40 variants of that image stay. Nothing is refused — a removed size is rendered again when a page needs it.
 
-Measured on bolt/core 6.1.10 with 90 invented sizes of one image: 92 files without it, 40 with it, every request answered 200; `/thumbs/9000x9000/` took 1.8 s without it, 0.24 s with it. A site whose templates use more than 40 sizes of one image raises `$maxVariants` in `config/services.yaml` (the class comment shows how).
+Measured on bolt/core 6.1.10 with 90 invented sizes of one image: 92 files without it, 40 with it, every request answered 200; `/thumbs/9000x9000/` took 1.8 s without it, 0.24 s with it. A site whose templates use more than 40 sizes of one image raises `$maxVariants`, one that asks for longer sides (`thumbnail(width=1600, height=6400, fit='max')` for tall gallery images) raises `$maxSize`; otherwise its pictures come out smaller, without an error. `verify.sh` step 5 compares the templates with the limit:
+
+```yaml
+# config/services.yaml
+services:
+  App\ThumbnailGuardSubscriber:
+    arguments:
+      $maxSize: 6400
+```
 
 ---
 
@@ -211,7 +219,7 @@ The script verifies:
 2. `thumbnails.save_files` in `config/bolt/config.yaml` fits the installed bolt/core: `false` on 6.0.1 – 6.1.x (warning otherwise), `true` on a version that saves to the path of the URL.
 3. `public/.htaccess` has `mod_expires.c` with image expiration rules (fails without them); warns when JavaScript is listed only as `application/javascript` (without `text/javascript`) or when more than one `mod_expires` block exists.
 4. `docker/nginx/conf.d/default.conf` (if present) has `expires` and `try_files` for `/thumbs`.
-5. `src/ThumbnailGuardSubscriber.php` exists (warning): without it anybody can fill the disk with thumbnail sizes (Step 2).
+5. `src/ThumbnailGuardSubscriber.php` exists (warning): without it anybody can fill the disk with thumbnail sizes. Warns too when a template asks for a side above the guard's `$maxSize` (Step 2).
 6. If a Symfony CLI server runs for the project: the `Cache-Control` of a generated thumbnail is `public`, not `private, max-age=0`.
 7. The end-to-end delivery check below, when `scripts/serve-apache.sh` is running for the project or `BOLT_DELIVERY_URL` points at a staging / production site (fails on any upload not served from disk with full cache headers, and on thumbnails too unless the installed bolt/core cannot do it — then they are a warning, and only a missing `max-age` fails). It does not use `BOLT_BASE_URL`, which is usually `symfony serve` (`bolt-audit` sets `BOLT_DELIVERY_URL` from its `--base-url` when Apache or Nginx answers there). The quick header check of one thumbnail before it runs against `BOLT_BASE_URL` when set and reachable, otherwise against the project's `symfony serve`.
 

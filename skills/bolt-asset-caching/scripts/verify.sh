@@ -160,7 +160,19 @@ fi
 echo -n "[5/5] Checking the limit on thumbnail variants... "
 if [ -f "src/ThumbnailGuardSubscriber.php" ]; then
     if php -l src/ThumbnailGuardSubscriber.php > /dev/null 2>&1; then
-        echo "PASSED (src/ThumbnailGuardSubscriber.php)"
+        # The limit in force: $maxSize of the service definition, else the default in the class.
+        MAX_SIZE=$(grep -A 8 'App\\ThumbnailGuardSubscriber:' config/services.yaml 2>/dev/null | grep -oE '\$maxSize: *[0-9]+' | grep -oE '[0-9]+' | head -1 || true)
+        [ -n "$MAX_SIZE" ] || MAX_SIZE=$(grep -oE '\$maxSize = [0-9]+' src/ThumbnailGuardSubscriber.php | grep -oE '[0-9]+' | head -1 || true)
+        # The largest number in any thumbnail(…) of the templates is a width or a height (quality ends at 100).
+        LARGEST=$(grep -rhoE 'thumbnail\([^)]*\)' public/theme templates --include='*.twig' --exclude-dir=node_modules 2>/dev/null | grep -oE '[0-9]+' | sort -n | tail -1 || true)
+        if [ -n "$MAX_SIZE" ] && [ -n "$LARGEST" ] && [ "$LARGEST" -gt "$MAX_SIZE" ]; then
+            echo "WARNING"
+            echo "  The templates ask for thumbnails of up to $LARGEST px, but the guard lowers every side to $MAX_SIZE px: these"
+            echo "  pictures are served smaller than designed. Raise \$maxSize in config/services.yaml (SKILL.md Step 2)."
+            WARNINGS=$((WARNINGS + 1))
+        else
+            echo "PASSED (src/ThumbnailGuardSubscriber.php, sides up to ${MAX_SIZE:-?} px)"
+        fi
     else
         echo "FAILED (PHP syntax error in src/ThumbnailGuardSubscriber.php)"
         FAILED=1
