@@ -51,7 +51,9 @@ report() {
 # of translations/ (new unit ids, missing keys added). The live checks render pages, so the
 # catalogs are copied first and put back afterwards: a verification never changes them.
 CATALOGS="$(mktemp -d)"
-[ -d translations ] && cp -p translations/* "$CATALOGS/" 2>/dev/null
+if [ -d translations ]; then
+    cp -p translations/* "$CATALOGS/" 2>/dev/null || true  # an empty folder is fine
+fi
 restore_catalogs() {
     [ -d translations ] || return 0
     for file in translations/*; do
@@ -67,9 +69,13 @@ restore_catalogs() {
 
 # Live screens: BOLT_BASE_URL, else PHP's built-in server started for this check.
 BASE_URL=""
+LIVE_OFF=""
 SERVER_PID=""
 if [ -n "${BOLT_BASE_URL:-}" ] && curl -s --max-time 10 -o /dev/null "$BOLT_BASE_URL"; then
     BASE_URL="${BOLT_BASE_URL%/}"
+elif [ "${BOLT_LIVE_CHECKS:-}" = "off" ]; then
+    # Set by bolt-audit: a server of the project runs on the database its .env names.
+    LIVE_OFF=1
 elif command -v php > /dev/null 2>&1 && [ -f public/index.php ]; then
     PORT=$((18000 + RANDOM % 1000))
     ROUTER="$SCRIPT_DIR/../../bolt-theme-templates/scripts/php-server-router.php"
@@ -110,7 +116,10 @@ fi
 section "Every screen and state renders (scripts/preview.php check: Bolt's forms, dummy data, no account)"
 report < <(php "$SCRIPT_DIR/preview.php" check "$BASE_DIR" 2>&1 || { s=$?; [ "$s" -le 1 ] || echo "FAIL preview.php stopped with exit status $s — what follows its last line above was not checked."; })
 
-if [ -z "$BASE_URL" ]; then
+if [ -n "$LIVE_OFF" ]; then
+    section "Live screens"
+    echo "  SKIPPED: the live checks are off (BOLT_LIVE_CHECKS=off) — run them with BOLT_BASE_URL"
+elif [ -z "$BASE_URL" ]; then
     section "Live screens"
     fail "no site to test against — set BOLT_BASE_URL, or make PHP's built-in server start (php -S, database reachable)"
 fi
