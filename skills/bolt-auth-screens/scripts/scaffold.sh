@@ -42,6 +42,24 @@ if [ -z "$THEME" ] || [ ! -f "$THEME_DIR/theme.yaml" ]; then
     exit 1
 fi
 
+# The rate limiters of config/packages/bolt_auth.yaml need both components. Without symfony/lock (a stock
+# bolt/project has none) the container does not compile: every page and bin/console itself fail, so
+# nothing is written until they are there.
+if [ ! -f vendor/autoload.php ]; then
+    echo "ERROR: vendor/ is missing — run composer install first. Nothing was changed."
+    exit 1
+fi
+MISSING_PACKAGES=()
+for package in rate-limiter lock; do
+    [ -d "vendor/symfony/$package" ] || MISSING_PACKAGES+=("symfony/$package")
+done
+if [ ${#MISSING_PACKAGES[@]} -gt 0 ]; then
+    echo "ERROR: ${MISSING_PACKAGES[*]} not installed — the rate limits need it, and without it the whole site stops working."
+    echo "       Run:  composer require ${MISSING_PACKAGES[*]}"
+    echo "       then run this script again. Nothing was changed."
+    exit 1
+fi
+
 install_file() {
     mkdir -p "$(dirname "$2")"
     if [ -e "$2" ] && [ $UPDATE -eq 0 ]; then
@@ -63,9 +81,6 @@ install_file "$EXAMPLES_DIR/bolt-auth.js" "$THEME_DIR/js/bolt-auth.js"
 install_file "$EXAMPLES_DIR/src/BoltAuthSecuritySubscriber.php" "src/BoltAuthSecuritySubscriber.php"
 install_file "$EXAMPLES_DIR/src/BoltAuthPasswordPolicyExtension.php" "src/BoltAuthPasswordPolicyExtension.php"
 install_file "$EXAMPLES_DIR/config/bolt_auth.yaml" "config/packages/bolt_auth.yaml"
-if [ ! -d vendor/symfony/rate-limiter ]; then
-    echo "  next    composer require symfony/rate-limiter (the rate limits need it)"
-fi
 # ALTCHA needs its widget's policy and its loader's `default` policy (bolt-altcha 1.0.7+).
 if grep -q '"name": "tomvondracek/bolt-altcha"' composer.lock 2>/dev/null && ! grep -qE "^  bolt_auth.trusted_types:.*svelte-trusted-html.*default" config/packages/bolt_auth.yaml; then
     sed -i.bak -E "s/^  bolt_auth.trusted_types: \[ ('svelte-trusted-html' )?\]$/  bolt_auth.trusted_types: [ 'svelte-trusted-html', 'default' ]/" config/packages/bolt_auth.yaml && rm -f config/packages/bolt_auth.yaml.bak

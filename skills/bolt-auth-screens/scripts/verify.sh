@@ -88,7 +88,8 @@ fi
 # address, and the limiter's pool is cleared afterwards.
 RATE_TEST=""
 [ -n "$SERVER_PID" ] && RATE_TEST="--rate-limit-test=1"
-report < <(php "$SCRIPT_DIR/auth-screens.php" check "$BASE_DIR" ${BASE_URL:+--base-url="$BASE_URL"} $RATE_TEST 2>&1)
+# A checker that dies prints no FAIL line: without this, a crash would count as a pass.
+report < <(php "$SCRIPT_DIR/auth-screens.php" check "$BASE_DIR" ${BASE_URL:+--base-url="$BASE_URL"} $RATE_TEST 2>&1 || { s=$?; [ "$s" -le 1 ] || echo "FAIL auth-screens.php stopped with exit status $s — what follows its last line above was not checked."; })
 if [ -n "$RATE_TEST" ]; then
     php bin/console cache:pool:clear cache.rate_limiter > /dev/null 2>&1 || true
 fi
@@ -107,7 +108,7 @@ else
 fi
 
 section "Every screen and state renders (scripts/preview.php check: Bolt's forms, dummy data, no account)"
-report < <(php "$SCRIPT_DIR/preview.php" check "$BASE_DIR" 2>&1)
+report < <(php "$SCRIPT_DIR/preview.php" check "$BASE_DIR" 2>&1 || { s=$?; [ "$s" -le 1 ] || echo "FAIL preview.php stopped with exit status $s — what follows its last line above was not checked."; })
 
 if [ -z "$BASE_URL" ]; then
     section "Live screens"
