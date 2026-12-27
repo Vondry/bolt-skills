@@ -539,8 +539,10 @@ function checkSecurity(string $root, string $themeDir, string $examples, array $
             out('PASS', $file);
         }
     }
-    if (! is_dir('vendor/symfony/rate-limiter')) {
-        out('FAIL', 'symfony/rate-limiter is not installed — composer require symfony/rate-limiter');
+    foreach (['rate-limiter', 'lock'] as $component) {
+        if (! is_dir("vendor/symfony/{$component}")) {
+            out('FAIL', "symfony/{$component} is not installed — the rate limiters of config/packages/bolt_auth.yaml need it, and without it every page answers 500: composer require symfony/{$component}");
+        }
     }
 
     $packages = readYaml('config/packages/bolt_auth.yaml');

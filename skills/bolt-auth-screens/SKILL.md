@@ -184,8 +184,10 @@ Without the colour options the block is written with `'#…'` placeholders, whic
 reports until Step 2's values are filled in. `--update` replaces the shared files with the skill's
 current version (after a skill upgrade) and never touches `theme.yaml`.
 
-Then `php bin/console cache:clear`. `symfony/rate-limiter` must be installed (it is with Bolt 6's
-login throttling; the scaffold says so when it is not). Bump `assets_version` only when
+Then `php bin/console cache:clear`. `symfony/rate-limiter` (it comes with Bolt 6's
+login throttling) and `symfony/lock` must be installed: the rate limiters need both, and a stock
+`bolt/project` has no `symfony/lock` — without it the container does not compile and **every page
+answers 500**. The scaffold checks first and writes nothing until `composer require symfony/lock` has run. Bump `assets_version` only when
 `js/bolt-auth.js` changed.
 
 Prerequisites from `bolt-security-hardening` that the screens rely on — the verification checks
@@ -267,7 +269,7 @@ bash $SKILLS/bolt-auth-screens/scripts/verify.sh
 | 2. Wiring | the four `theme.yaml` keys point at `bolt-auth/` |
 | 3. Per-project values | seven `#rrggbb` colours, every contrast, no project colour written into a template, logo and mark files and sizes |
 | 4. Theme integration | the Tailwind exclusion, the four `bolt_auth` units in every catalog (missing in the default locale fails) |
-| 5. Security | the security layer equals the skill's, `symfony/rate-limiter`, both limiters, the password minimum (= `config/validator/user.yaml`), `login_throttling`, no enumeration notice, token lifetime ≤ 1 h, trusted hosts, the Trusted Types policy of an installed ALTCHA, whether `MAILER_DSN` in `.env` can send (warns when it can't), and the template rules (no `|raw`, inline script, handler or `style=`, nonce on `<style>`, `type="password"` forced, CSRF, widget slots and errors kept) |
+| 5. Security | the security layer equals the skill's, `symfony/rate-limiter` and `symfony/lock`, both limiters, the password minimum (= `config/validator/user.yaml`), `login_throttling`, no enumeration notice, token lifetime ≤ 1 h, trusted hosts, the Trusted Types policy of an installed ALTCHA, whether `MAILER_DSN` in `.env` can send (warns when it can't), and the template rules (no `|raw`, inline script, handler or `style=`, nonce on `<style>`, `type="password"` forced, CSRF, widget slots and errors kept) |
 | 6. Live screens | `/…/login` and `/…/reset-password` (backend URL from `bolt.backend_url`) render the screen (the reset request only with a mailer: a reset that redirects to the login warns, and the login must then show the hint instead of the link) with Bolt's fields, password fields `type="password"` without value, no admin CSS, no foreign host; headers: the strict CSP with a nonce equal to the `<style>`'s, Trusted Types without debug, `no-store`, `no-referrer`, `DENY`, COOP, `nosniff`; session cookie `HttpOnly` + `SameSite` (+ `Secure` on HTTPS); every theme asset answers 200. Against PHP's built-in server started by `verify.sh` also the rate limit (POSTs without a valid CSRF token, so no e-mail is sent), after which the limiter pool is cleared. `BOLT_BASE_URL`, else PHP's built-in server (started with a dummy `MAILER_DSN`, so the reset screens are tested) |
 | 7. Twig syntax | `lint:twig` on `bolt-auth/` |
 | 8. Every state | all thirteen states rendered through Bolt's controllers and form types with dummy data (`scripts/preview.php check`), including the throttled login, the login without a mailer (hint, no link), the rate-limited request and a new password refused by the policy; no password field rendered as text or with a value |
