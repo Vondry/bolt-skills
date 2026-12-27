@@ -9,6 +9,7 @@ All notable changes to `tomvondracek/bolt-skills`. Versions follow [Semantic Ver
 - `bolt-asset-caching`: `ThumbnailGuardSubscriber` lowers a side above 3000 px without a word, also when a template asks for it — tall gallery images (`height=6400, fit='max'`) came out smaller after the migration to 1.26.0. `verify.sh` step 5 compares the sizes in the templates with the guard's `$maxSize` and warns; SKILL.md shows how to raise it.
 - `bolt-tailwind-theme`: the focus ring check assumed the accent colour, so it warned about themes whose dark zones set a ring of their own through a utility, a plain colour or another custom property. It reads the theme's `:focus-visible` rule and every value its property gets. `tests/contrast.php` covers it.
 - `bolt-add-language`: a text of Bolt itself that a project translated for its own language (`label.about`, which Bolt lacks in Czech) was reported missing in English, although Bolt ships it there. Bolt's own catalog of the checked language counts now.
+- `bolt-map`: `verify.sh` failed on a theme that keeps the style URL in `theme.yaml` instead of `js/map.js`.
 
 ### Migrating a project
 - Copy `skills/bolt-runtime-extensions/examples/LocaleGuardSubscriber.php` over `src/LocaleGuardSubscriber.php`, then `php bin/console cache:clear`.

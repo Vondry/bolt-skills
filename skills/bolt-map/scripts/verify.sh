@@ -64,8 +64,10 @@ if [ -f "$THEME_DIR/js/map.js" ]; then
     pass "js/map.js exists"
     if grep -q 'tiles.openfreemap.org/styles/' "$THEME_DIR/js/map.js"; then
         pass "map style comes from OpenFreeMap (no API key, no cookies)"
+    elif grep -qE '^[^#]*tiles\.openfreemap\.org/styles/' "$THEME_YAML"; then
+        pass "map style comes from OpenFreeMap, set in theme.yaml (no API key, no cookies)"
     else
-        fail "js/map.js does not load an OpenFreeMap style"
+        fail "neither js/map.js nor theme.yaml names an OpenFreeMap style (https://tiles.openfreemap.org/styles/…)"
     fi
     if grep -q 'cooperativeGestures: true' "$THEME_DIR/js/map.js"; then
         pass "the page keeps scrolling over the map (cooperativeGestures)"
