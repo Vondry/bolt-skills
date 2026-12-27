@@ -46,7 +46,7 @@ fi
 THEME_DIR="public/theme/$ACTIVE_THEME"
 CSS_ENTRY="$THEME_DIR/css/tailwind/index.css"
 
-echo "[1/6] Checking theme Tailwind entrypoint: $CSS_ENTRY... "
+echo "[1/7] Checking theme Tailwind entrypoint: $CSS_ENTRY... "
 if [ ! -f "$CSS_ENTRY" ]; then
     echo "FAILED"
     echo "  Error: $CSS_ENTRY does not exist!"
@@ -55,7 +55,7 @@ fi
 echo "PASSED (Theme '$ACTIVE_THEME')"
 
 # 2. Check scanning safeguards
-echo -n "[2/6] Checking scanning directives and safeguards (@source)... "
+echo -n "[2/7] Checking scanning directives and safeguards (@source)... "
 SOURCE_ERRORS=()
 if ! grep -q "@source.*translations" "$CSS_ENTRY"; then
     SOURCE_ERRORS+=("Missing @source directive for translations directory")
@@ -75,7 +75,7 @@ else
 fi
 
 # 3. Check @theme block and core tokens
-echo -n "[3/6] Checking @theme design tokens... "
+echo -n "[3/7] Checking @theme design tokens... "
 TOKEN_ERRORS=()
 if ! grep -q "@theme" "$CSS_ENTRY"; then
     TOKEN_ERRORS+=("Missing @theme or @theme inline block")
@@ -98,7 +98,7 @@ else
 fi
 
 # 4. Check sticky header scroll margin offset
-echo -n "[4/6] Checking anchor scroll-margin-top offset... "
+echo -n "[4/7] Checking anchor scroll-margin-top offset... "
 if grep -q "scroll-margin-top" "$CSS_ENTRY" || grep -q "scroll-padding-top" "$CSS_ENTRY"; then
     echo "PASSED"
 else
@@ -107,7 +107,7 @@ else
 fi
 
 # 5. Check repeating utilities (.wrapper, .btn, .cms-redactor)
-echo -n "[5/6] Checking repeating utility classes (wrapper, btn, cms-redactor)... "
+echo -n "[5/7] Checking repeating utility classes (wrapper, btn, cms-redactor)... "
 UTIL_ERRORS=()
 if ! grep -qE "@utility[[:space:]]+wrapper\b|\.wrapper[[:space:]]*\{" "$CSS_ENTRY"; then
     UTIL_ERRORS+=("Missing wrapper utility class")
@@ -119,7 +119,7 @@ if ! grep -qE "\.cms-redactor\b" "$CSS_ENTRY"; then
     UTIL_ERRORS+=("Missing .cms-redactor prose styling class")
 fi
 if ! grep -qE "touch-action:[[:space:]]*manipulation" "$CSS_ENTRY"; then
-    UTIL_ERRORS+=("Missing touch-action: manipulation on links and buttons (quick taps zoom the page on phones, SKILL.md 5 I)")
+    UTIL_ERRORS+=("Missing touch-action: manipulation on links and buttons (quick taps zoom the page on phones, SKILL.md 5 J)")
 fi
 
 if [ ${#UTIL_ERRORS[@]} -gt 0 ]; then
@@ -132,9 +132,25 @@ else
     echo "PASSED"
 fi
 
-# 6. Test compilation with @tailwindcss/cli — into a temporary file, so the check never rewrites
+# 6. Contrast of the colour tokens (WCAG AA)
+echo -n "[6/7] Checking the contrast of the colour tokens (WCAG AA)... "
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CONTRAST=$(php "$SCRIPT_DIR/check-contrast.php" "$CSS_ENTRY" 2>&1) || CONTRAST="$CONTRAST
+FAIL check-contrast.php stopped before it finished — the contrast was not checked"
+if echo "$CONTRAST" | grep -q '^FAIL '; then
+    echo "FAILED"
+    FAILED=1
+elif echo "$CONTRAST" | grep -q '^WARN '; then
+    echo "WARNING"
+    WARNINGS=$((WARNINGS + 1))
+else
+    echo "PASSED (${CONTRAST#PASS })"
+fi
+echo "$CONTRAST" | grep -vE '^PASS |^$' | sed 's/^/  - /' || true
+
+# 7. Test compilation with @tailwindcss/cli — into a temporary file, so the check never rewrites
 #    the theme's css/index.css (bolt-audit promises to change nothing in the project).
-echo -n "[6/6] Verifying Tailwind CSS compilation... "
+echo -n "[7/7] Verifying Tailwind CSS compilation... "
 if [ -f "$THEME_DIR/package.json" ] && [ -d "$THEME_DIR/node_modules" ] && command -v npx &>/dev/null; then
     TMP_CSS=$(mktemp -t bolt-tailwind-XXXXXX).css
     if (cd "$THEME_DIR" && npx --no-install @tailwindcss/cli --input ./css/tailwind/index.css --output "$TMP_CSS" --minify > /dev/null 2>&1) && [ -s "$TMP_CSS" ]; then

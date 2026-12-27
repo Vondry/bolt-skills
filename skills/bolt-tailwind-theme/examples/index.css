@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+/* Galleries only — remove together with the photoswipe npm dependency when unused. */
+@import '../../node_modules/photoswipe/dist/photoswipe.css';
 
 /* ------------------------------------------------------------------ *
  *  Scanning configuration
@@ -149,9 +151,17 @@
         touch-action: manipulation;
     }
 
-    /* Focus visible accessible outline */
+    /* Keyboard focus. The zone an element sits in decides the ring colour: the accent is too dark on the
+       night palette (WCAG 1.4.11 asks for 3:1). Set on the zone's children, because the ring is drawn
+       outside the element, on its parent's background. Components set no outline colour of their own. */
+    :where(.bg-canvas, .bg-surface, .bg-surface-2) > * {
+        --focus-ring: var(--color-accent);
+    }
+    :where(.bg-night, .bg-night-deep) > * {
+        --focus-ring: var(--color-night-ink);
+    }
     :focus-visible {
-        outline: 0.125rem solid var(--color-accent);
+        outline: 0.125rem solid var(--focus-ring, var(--color-accent));
         outline-offset: 0.1875rem;
     }
 
