@@ -2,7 +2,9 @@
 
 All notable changes to `tomvondracek/bolt-skills`. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 1.26.1 — 2026-12-27
+
+Fixes from checking the skills on eight live projects: 1.26.0's `LocaleGuardSubscriber` made public responses private for visitors with a session cookie, and several checks reported problems that were none. Replace `src/LocaleGuardSubscriber.php`; the steps are under "Migrating a project".
 
 ### Fixed
 - `bolt-runtime-extensions`: `LocaleGuardSubscriber` made public responses private. It looked into the session on every page; Symfony counts that as using it and answers `Cache-Control: private`, so a visitor with a session cookie got no shared caching of a JSON file or the sitemap. It leaves the session alone now when the response is `public` and the URL has no locale. `verify.sh` step 2 fails on the version of 1.26.0.
