@@ -24,6 +24,10 @@ declare(strict_types=1);
  * - FAIL: a plain-text field (allow_html: false + sanitise: false) printed with |raw anywhere — it is never cleaned.
  *   WARN: such a field handed to a variable (`heading: record.title`) that some template prints with |raw.
  *
+ * Values the template takes from the configuration (`{% set contact = config.get('theme/contact') %}`, also
+ * through further variables and loops) or from a literal list in the template are not record values, even when
+ * a ContentType has a field of the same name.
+ *
  * bolt-auth/ (bolt-auth-screens, values from theme.yaml) is skipped.
  *
  * Field names come from contenttypes.yaml (also inside collections and sets). A name that is plain
@@ -178,6 +182,9 @@ function checkExpression(string $expression, string $attribute, string $where, s
     foreach (array_unique($paths[1]) as $fieldPath) {
         $segments = explode('.', $fieldPath);
         $field = strtolower((string) end($segments));
+        if (isset($fields[$field]) && isSiteData($segments[0], $code)) {
+            continue;
+        }
         if (! isset($fields[$field]) || in_array($segments[count($segments) - 2] ?? '', ['image', 'file', 'logo', 'photo', 'thumbnail'], true)) {
             continue;
         }
@@ -192,6 +199,45 @@ function checkExpression(string $expression, string $attribute, string $where, s
             $findings[] = "FAIL {$where}: {$fieldPath} is used as a URL without a scheme check — escaping does not stop javascript: URLs; wrap it in {% if {$fieldPath} matches '{^(https?://|mailto:|tel:)}i' %} (section 4, Escaping)";
         }
     }
+}
+
+/**
+ * Whether every definition of a variable in the template leads to the configuration or to a literal.
+ * A variable the template does not define comes from outside and may be a record: false.
+ *
+ * @param list<string> $seen
+ */
+function isSiteData(string $variable, string $code, array $seen = []): bool
+{
+    if (in_array($variable, ['config', 'theme'], true)) {
+        return true;
+    }
+    if (in_array($variable, $seen, true)) {
+        return true; // {% set contact = contact.toArray() %}: decided by the other definition
+    }
+    $seen[] = $variable;
+    $name = preg_quote($variable, '/');
+    preg_match_all('/\{%-?\s*set\s+' . $name . '\s*=\s*(.*?)\s*-?%\}/s', $code, $sets);
+    preg_match_all('/\{%-?\s*for\s+(?:\w+\s*,\s*)?' . $name . '\s+in\s+(.*?)\s*-?%\}/s', $code, $loops);
+    $onlyItself = true;
+    foreach ([...$sets[1], ...$loops[1]] as $expression) {
+        // What is left without strings, filters, tests, map keys and .properties are the variables it reads.
+        $bare = preg_replace('/(["\']).*?(?<!\\\\)\1/s', '""', $expression) ?? $expression;
+        $bare = preg_replace(['/\|\s*\w+/', '/\bis\s+(?:not\s+)?\w+/', '/\b\w+\s*:(?!:)/', '/\.\s*\w+/'], ' ', $bare) ?? $bare;
+        preg_match_all('/(?<![\w.])[a-z_]\w*/i', $bare, $names);
+        $reads = array_diff($names[0], ['true', 'false', 'null', 'none', 'and', 'or', 'not', 'in']);
+        foreach ($reads as $read) {
+            if ($read !== $variable && ! isSiteData($read, $code, $seen)) {
+                return false;
+            }
+            $onlyItself = $onlyItself && $read === $variable;
+        }
+        if ($reads === []) {
+            $onlyItself = false; // a literal
+        }
+    }
+
+    return ! $onlyItself;
 }
 
 function hasSchemeCheck(string $code, string $fieldPath): bool

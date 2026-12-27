@@ -4,7 +4,8 @@
   Rules: Zero setcontent. Pure presentation of specs or collection sets.
 
   Props:
-    - specs (array|iterable): List of { label, value }
+    - specs (array): List of { label, value } — plain values, never the sets of a collection
+        (item.value would call Bolt's SetField::getValue(); the page maps them)
     - title (string|optional): Heading
 #}
 

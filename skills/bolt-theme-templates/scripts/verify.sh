@@ -341,9 +341,13 @@ if [ -n "$DEFAULT_LOCALE" ] && [ -n "$LOCALES" ]; then
     LOCALES=$( { echo "$DEFAULT_LOCALE"; echo "$LOCALES" | tr ',' '\n'; } | awk 'NF && !seen[$0]++' | paste -sd, - )
 fi
 SEARCH_BASE=""
+LIVE_OFF=""
 SERVER_PID=""
 if [ -n "${BOLT_BASE_URL:-}" ] && curl -s --max-time 10 -o /dev/null "$BOLT_BASE_URL"; then
     SEARCH_BASE="${BOLT_BASE_URL%/}"
+elif [ "${BOLT_LIVE_CHECKS:-}" = "off" ]; then
+    # Set by bolt-audit: a server of the project runs on the database its .env names.
+    LIVE_OFF=1
 elif command -v php > /dev/null 2>&1 && [ -f public/index.php ]; then
     PORT=$((18000 + RANDOM % 1000))
     # The project's .env may limit trusted hosts to the production domain; 127.0.0.1 must pass here.
@@ -355,7 +359,9 @@ elif command -v php > /dev/null 2>&1 && [ -f public/index.php ]; then
         sleep 0.5
     done
 fi
-if [ -z "$SEARCH_BASE" ]; then
+if [ -n "$LIVE_OFF" ]; then
+    echo "  SKIPPED: the live search check is off (BOLT_LIVE_CHECKS=off) — run it with BOLT_BASE_URL"
+elif [ -z "$SEARCH_BASE" ]; then
     echo "  ✗ FAILED: no site to test against — set BOLT_BASE_URL, or make PHP's built-in server start (php -S, database reachable)"
     FAILED=$((FAILED + 1))
 else

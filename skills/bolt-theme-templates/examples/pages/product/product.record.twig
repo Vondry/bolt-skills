@@ -96,8 +96,11 @@
 
                 {# Page-Scoped Component: Specifications Table #}
                 {% if record.specs is defined and record.specs|length > 0 %}
+                    {# `specs` is a collection of sets with the fields spec_label and spec_value. Map them here:
+                       on a set, item.value is Bolt's getValue() (an array), not a sub-field
+                       (bolt-contenttypes rule 8). #}
                     {% include 'pages/product/components/spec-table.twig' with {
-                        specs: record.specs,
+                        specs: record.specs|map(spec => { label: spec.spec_label, value: spec.spec_value }),
                         title: __('products.technical_specs')
                     } %}
                 {% endif %}

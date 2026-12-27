@@ -24,12 +24,12 @@
 {% set base_styles = "inline-flex items-center justify-center font-semibold transition-all duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 disabled:pointer-events-none" %}
 
 {% set variant_map = {
-    'primary':       'bg-accent hover:bg-accent-hover text-accent-ink shadow-sm focus-visible:outline-accent',
-    'secondary':     'bg-surface hover:bg-surface-2 text-ink border border-stroke focus-visible:outline-ink',
-    'dark':          'bg-night hover:bg-night-deep text-night-ink shadow-sm focus-visible:outline-night',
-    'outline':       'bg-transparent border border-stroke hover:border-ink text-ink focus-visible:outline-ink',
-    'light-outline': 'bg-transparent border border-night-ink/30 hover:border-night-ink hover:bg-night-ink/10 text-night-ink focus-visible:outline-night-ink',
-    'ghost':         'bg-transparent hover:bg-surface text-ink-2 hover:text-ink focus-visible:outline-ink'
+    'primary':       'bg-accent hover:bg-accent-hover text-accent-ink shadow-sm',
+    'secondary':     'bg-surface hover:bg-surface-2 text-ink border border-stroke',
+    'dark':          'bg-night hover:bg-night-deep text-night-ink shadow-sm',
+    'outline':       'bg-transparent border border-stroke hover:border-ink text-ink',
+    'light-outline': 'bg-transparent border border-night-ink/30 hover:border-night-ink hover:bg-night-ink/10 text-night-ink',
+    'ghost':         'bg-transparent hover:bg-surface text-ink-2 hover:text-ink'
 } %}
 {% set variant_styles = variant_map[variant|default('primary')]|default(variant_map['primary']) %}
 
