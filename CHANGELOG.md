@@ -6,9 +6,11 @@ All notable changes to `tomvondracek/bolt-skills`. Versions follow [Semantic Ver
 
 ### Security
 - `bolt-htaccess`: the upload sandbox could be switched off from the URL. `/files/x.svg?a=.pdf` and `/%74humbs/…/x.svg` were served without the `sandbox` policy, because the condition read `%{THE_REQUEST}`, whose query string and percent-encoding belong to the visitor — an SVG with scripts in `files/` ran on the site's origin. The policy now tests the file on disk, and a `BOLT_THUMB` rewrite mark covers thumbnails Bolt renders through PHP. `verify.sh` fails on the old condition and requests both URLs live (Pitfall 12).
+- `bolt-testing`: the smoke test no longer opens a database it cannot copy. Only SQLite files in `var/data` were replaced by copies, so a MySQL or PostgreSQL URL in `.env` — the production one, by `bolt-security-hardening` Step 1 — was handed to the local server, and the test ran on the live database. The local server now refuses to start and the tests are skipped with the reason (never the URL); such a site is tested with `SMOKE_BASE_URL`.
 
 ### Migrating a project
 - `public/.htaccess`: replace the sandbox `<If>` with the two `Header` lines and the `RewriteRule ^thumbs/ - [E=BOLT_THUMB:1]` rule of `skills/bolt-htaccess/examples/public.htaccess`, upload the file, then `BOLT_BASE_URL=https://… bash vendor/tomvondracek/bolt-skills/skills/bolt-htaccess/scripts/verify.sh`.
+- `bash vendor/tomvondracek/bolt-skills/skills/bolt-testing/scripts/scaffold.sh --update` — before the next `make smoke` on a site with a MySQL or PostgreSQL database.
 
 ## 1.25.0 — 2026-12-07
 

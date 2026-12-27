@@ -13,7 +13,8 @@ use Symfony\Component\Dotenv\Dotenv;
  * started. Otherwise PHP's built-in server runs the project as production would: APP_ENV=prod, APP_DEBUG=0 and every
  * value of `.env` (also the ones `.env.local` overrides on this machine), on copies of the SQLite databases in
  * var/data, with its own cache and log folders and a mailer that sends nothing. The project's databases, var/cache
- * and var/log are never touched.
+ * and var/log are never touched: a database that cannot be copied (MySQL, PostgreSQL, a SQLite file elsewhere) stops
+ * the local server before it starts, because `.env` holds the production values.
  *
  * Not redirected: settings that name a file in config/ instead of an environment variable (the request analytics
  * database: the smoke requests are recorded there as a bot), and var/sessions.
@@ -21,6 +22,16 @@ use Symfony\Component\Dotenv\Dotenv;
 final class ProductionServer
 {
     private const READY_TIMEOUT = 120;
+
+    /**
+     * Every URL Doctrine opens as a database, whatever the variable is called.
+     */
+    private const DATABASE_URL = '#^(?:pdo[-_])?(?:sqlite3?|mysql2?|mysqli|mariadb|postgres(?:ql)?|pgsql|mssql|sqlsrv|oci8?|(?:ibm[-_])?db2):#i';
+
+    /**
+     * The SQLite files the test can work on a copy of.
+     */
+    private const SQLITE_FILE = '#^(?:pdo[-_])?sqlite3?:///%kernel\.project_dir%/var/data/([^?\s]+)#i';
 
     private static ?self $server = null;
 
@@ -58,7 +69,12 @@ final class ProductionServer
             return null;
         }
         $project = dirname(__DIR__, 2);
-        foreach (self::sqliteVariables($project) as $file) {
+        $values = self::dotenvValues($project);
+        $live = self::liveDatabases($values);
+        if ($live !== []) {
+            return implode(', ', $live) . ' in .env: the local server would run the site on that database — with production values in .env, on the live one (page views, timed publishing, the log). Only SQLite files in var/data can be copied: test a running site with SMOKE_BASE_URL=https://…';
+        }
+        foreach (self::sqliteVariables($values) as $file) {
             if (! is_file($project . '/var/data/' . $file)) {
                 return "var/data/{$file} does not exist: run the smoke test where the site's database is (locally), or against a running site with SMOKE_BASE_URL=https://…";
             }
@@ -69,6 +85,12 @@ final class ProductionServer
 
     private static function start(string $project): self
     {
+        // Also for callers that did not ask first (suggest-pages.php).
+        $reason = self::unavailable();
+        if ($reason !== null) {
+            throw new \RuntimeException($reason);
+        }
+
         $directory = sys_get_temp_dir() . '/bolt-smoke-' . bin2hex(random_bytes(4));
         foreach (['data', 'cache', 'log'] as $folder) {
             mkdir($directory . '/' . $folder, 0777, true);
@@ -114,18 +136,8 @@ final class ProductionServer
      */
     private static function environment(string $project, string $directory): array
     {
-        $values = [];
-        foreach (['.env', '.env.prod'] as $file) {
-            if (is_file($project . '/' . $file)) {
-                foreach ((new Dotenv())->parse((string) file_get_contents($project . '/' . $file), $file) as $name => $value) {
-                    if (is_string($name) && is_string($value)) {
-                        $values[$name] = $value;
-                    }
-                }
-            }
-        }
-
-        foreach (self::sqliteVariables($project) as $name => $file) {
+        $values = self::dotenvValues($project);
+        foreach (self::sqliteVariables($values) as $name => $file) {
             // with the WAL of a database in WAL mode, which may still hold the latest writes
             foreach (['', '-wal'] as $suffix) {
                 if (is_file($project . '/var/data/' . $file . $suffix)) {
@@ -159,21 +171,63 @@ final class ProductionServer
     }
 
     /**
-     * Variables of .env that point at a SQLite file in var/data, e.g. DATABASE_URL => bolt.sqlite.
+     * The values production runs with: .env, then .env.prod. Never .env.local.
      *
      * @return array<string, string>
      */
-    private static function sqliteVariables(string $project): array
+    private static function dotenvValues(string $project): array
+    {
+        $values = [];
+        foreach (['.env', '.env.prod'] as $file) {
+            if (is_file($project . '/' . $file)) {
+                foreach ((new Dotenv())->parse((string) file_get_contents($project . '/' . $file), $file) as $name => $value) {
+                    if (is_string($name) && is_string($value)) {
+                        $values[$name] = $value;
+                    }
+                }
+            }
+        }
+
+        return $values;
+    }
+
+    /**
+     * Variables that point at a SQLite file in var/data, e.g. DATABASE_URL => bolt.sqlite.
+     *
+     * @param array<string, string> $values
+     * @return array<string, string>
+     */
+    private static function sqliteVariables(array $values): array
     {
         $variables = [];
-        $source = is_file($project . '/.env') ? (string) file_get_contents($project . '/.env') : '';
-        if (preg_match_all('#^([A-Z][A-Z0-9_]*)=["\']?sqlite:///%kernel\.project_dir%/var/data/([^"\'\s]+)#m', $source, $matches, PREG_SET_ORDER) > 0) {
-            foreach ($matches as [, $name, $file]) {
-                $variables[$name] = $file;
+        foreach ($values as $name => $value) {
+            if (preg_match(self::SQLITE_FILE, $value, $match) === 1) {
+                $variables[$name] = $match[1];
             }
         }
 
         return $variables;
+    }
+
+    /**
+     * Databases the test would open for real: a server, or a SQLite file it does not copy. Names the variable and
+     * the kind of database only, never the URL (it holds the password).
+     *
+     * @param array<string, string> $values
+     * @return list<string>
+     */
+    private static function liveDatabases(array $values): array
+    {
+        $live = [];
+        foreach ($values as $name => $value) {
+            if (preg_match(self::DATABASE_URL, $value) === 1
+                && preg_match(self::SQLITE_FILE, $value) !== 1
+                && ! str_contains($value, ':memory:')) {
+                $live[] = $name . ' (' . mb_strstr($value, ':', true) . ')';
+            }
+        }
+
+        return $live;
     }
 
     /**
