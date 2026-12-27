@@ -230,13 +230,12 @@ run_skill() {
     # Lines that report a problem; formats differ between the skills' scripts. Pass lines
     # ("✓ no warning or danger notice", "PASSED: …") and "0 warning(s)" never count, whatever
     # words they contain — the same rule as verify-all.sh.
-    local fails warns problems
+    local fails warns problems counted
     problems=$(grep -vE "$PASS_LINE" "$log" || true)
-    fails=$(printf '%s\n' "$problems" | grep -ciE "(^|[^a-z])(failed|fail|error|missing)([^a-z]|$)" | tr -d ' ' || true)
-    warns=$(printf '%s\n' "$problems" | grep -ciE "(^|[^a-z])(warning|warn|notice)([^a-z]|$)" | tr -d ' ' || true)
-    # The final summary lines repeat the counts; do not count them twice.
-    fails=$(( fails - $(grep -ciE "VERIFICATION (FAILED|PASSED)" "$log" || true) ))
-    [ $fails -lt 0 ] && fails=0
+    # The verdict at the end repeats the counts and is no problem of its own.
+    counted=$(printf '%s\n' "$problems" | grep -viE "verification (failed|passed)" || true)
+    fails=$(printf '%s\n' "$counted" | grep -ciE "❌|✗|(^|[^a-z])(failed|fail|error|missing)([^a-z]|$)" | tr -d ' ' || true)
+    warns=$(printf '%s\n' "$counted" | grep -ciE "⚠|\[!\]|(^|[^a-z])(warning|warn|notice)([^a-z]|$)" | tr -d ' ' || true)
     if [ $status -ne 0 ]; then
         record "$label" "FAIL" "$fails" "$warns" ""
     # verify-all.sh's warning words, plus "Notice:" lines (soft findings of some scripts).

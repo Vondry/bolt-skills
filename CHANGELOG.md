@@ -10,6 +10,7 @@ All notable changes to `tomvondracek/bolt-skills`. Versions follow [Semantic Ver
 - `bolt-tailwind-theme`: the focus ring check assumed the accent colour, so it warned about themes whose dark zones set a ring of their own through a utility, a plain colour or another custom property. It reads the theme's `:focus-visible` rule and every value its property gets. `tests/contrast.php` covers it.
 - `bolt-add-language`: a text of Bolt itself that a project translated for its own language (`label.about`, which Bolt lacks in Czech) was reported missing in English, although Bolt ships it there. Bolt's own catalog of the checked language counts now.
 - `bolt-map`: `verify.sh` failed on a theme that keeps the style URL in `theme.yaml` instead of `js/map.js`.
+- `bolt-audit`: the summary could show `FAIL` with 0 problem lines, because it subtracted a verdict line it had never counted and did not count lines marked only with `❌`; `⚠` lines count as warnings now.
 
 ### Migrating a project
 - Copy `skills/bolt-runtime-extensions/examples/LocaleGuardSubscriber.php` over `src/LocaleGuardSubscriber.php`, then `php bin/console cache:clear`.
