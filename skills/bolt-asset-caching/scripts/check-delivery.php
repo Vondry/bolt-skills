@@ -72,7 +72,6 @@ function fetch(string $url, array $headers = [], bool $follow = false): array
     ]);
     $body = curl_exec($ch);
     $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-    curl_close($ch);
 
     return ['probe' => $probe, 'status' => $status, 'headers' => $responseHeaders, 'body' => is_string($body) ? $body : ''];
 }
@@ -281,6 +280,11 @@ if (! $details && count($nonOkPages) > 10) {
     echo '               … ' . (count($nonOkPages) - 10) . " more (--details lists all)\n";
 }
 echo 'Image URLs:    ' . count($results) . "\n";
+// No page read means no image was collected: that is a site that is down, not a site without problems.
+if (count($nonOkPages) === count($pages)) {
+    echo "\nFAILED: no page of $base answered 200 — nothing was checked.\n";
+    exit(1);
+}
 echo 'PHP detection: ' . ($phpProbes !== null ? "PHP-FPM access log ($fpmLog)" : 'heuristic (no ETag and no Accept-Ranges = PHP); pass --fpm-log for an exact result') . "\n";
 
 // Uploads without ETag and without a Server header: `symfony serve` or PHP's built-in server.
@@ -373,6 +377,12 @@ if (array_filter($problems, static fn ($p) => in_array('no max-age', $p['issues'
 
 if (isset($options['json'])) {
     file_put_contents($options['json'], json_encode(['pages' => $pages, 'images' => $results], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+}
+
+if (! array_filter($results, static fn ($r) => $r['category'] !== 'other')) {
+    echo "\nWARNING: the crawled pages reference no thumbnail and no upload — their delivery was not checked."
+        . ($warnings ? ' ' . count($warnings) . ' theme / other image(s) with warnings.' : '') . "\n";
+    exit(0);
 }
 
 echo "\n" . ($failures ? 'FAILED: ' . count($failures) . ' thumbnail / upload URL(s) not delivered from disk with full cache headers.' : 'PASSED: every thumbnail and upload is served from disk with ETag, Last-Modified, max-age and 304.')
