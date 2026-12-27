@@ -259,99 +259,16 @@ When building for a new client (e.g. dental clinic, fitness studio, e-shop):
 ## 7. Template Implementations
 
 ### A. 404 Not Found (`notfound.404.twig`)
-```twig
-{% extends 'helper-pages/_helper_template_with_master.twig' %}
 
-{% set title = '404 – Stránka nenalezena' %}
-{% set origin = app.request.scheme ~ '://' ~ app.request.host %}
-{% set path = app.request.pathinfo %}
-
-{% block head %}
-    {{ include('helper-pages/_helper_scene_styles.twig') }}
-{% endblock head %}
-
-{% block main %}
-    {{ include('helper-pages/_helper_scene.twig', {
-        code: '404',
-        eyebrow: 'Chyba 404 · Stránka nenalezena',
-        heading: 'Tuto stránku se nám nepodařilo najít',
-        lead: 'Odkaz je nejspíš zastaralý nebo obsahuje překlep. Zkuste se vrátit na úvodní stránku — a pokud hledáte něco konkrétního, ozvěte se nám.',
-        field_key: 'Požadovaná adresa',
-        field_val: origin,
-        field_val_strong: path,
-        buttons: [
-            { label: 'Zpět na úvod', href: '/', variant: 'primary' },
-            { label: 'Kontakt', href: '/kontakt', variant: 'secondary' }
-        ]
-    }) }}
-{% endblock main %}
-```
+→ [`examples/notfound.404.twig`](examples/notfound.404.twig)
 
 ### B. 403 Forbidden (`forbidden.403.twig`)
-```twig
-{% extends 'helper-pages/_helper_template_with_master.twig' %}
 
-{% set title = '403 – Přístup odepřen' %}
-{% set origin = app.request.scheme ~ '://' ~ app.request.host %}
-{% set path = app.request.pathinfo %}
-
-{% block head %}
-    {{ include('helper-pages/_helper_scene_styles.twig') }}
-{% endblock head %}
-
-{% block main %}
-    {{ include('helper-pages/_helper_scene.twig', {
-        code: '403',
-        eyebrow: 'Chyba 403 · Přístup odepřen',
-        heading: 'Do této části webu nemáte přístup',
-        lead: 'Tato sekce není veřejně přístupná. Pokud se domníváte, že byste k ní měli mít přístup, kontaktujte nás.',
-        field_key: 'Požadovaná adresa',
-        field_val: origin,
-        field_val_strong: path,
-        buttons: [
-            { label: 'Zpět na úvod', href: '/', variant: 'primary' },
-            { label: 'Kontakt', href: '/kontakt', variant: 'secondary' }
-        ]
-    }) }}
-{% endblock main %}
-```
+→ [`examples/forbidden.403.twig`](examples/forbidden.403.twig)
 
 ### C. 500 Internal Server Error (`internal-server-error.500.twig`)
-```twig
-{#
-  500 — Internal Server Error.
-  Rendered in APP_ENV=prod mode when an unexpected exception occurs.
 
-  CRITICAL: Kept strictly simple and static. DO NOT call {% setcontent %} or
-  rely on database queries here — if the database or cache is failing, any query
-  will throw a secondary fatal error!
-
-  That is also why it extends the STANDALONE layout: the with-master layout renders the
-  header and footer containers (menu_array(), possibly setcontent), which would fail
-  together with whatever caused the error.
-#}
-{% extends 'helper-pages/_helper_template_without_master.twig' %}
-
-{% set title = '500 – Došlo k chybě' %}
-
-{% block head %}
-    {{ include('helper-pages/_helper_scene_styles.twig') }}
-{% endblock head %}
-
-{% block mainHelper %}
-    {{ include('helper-pages/_helper_scene.twig', {
-        code: '500',
-        eyebrow: 'Chyba 500 · Chyba serveru',
-        heading: 'Něco se pokazilo na naší straně',
-        lead: 'Omlouváme se — stránku se nepodařilo načíst. Chyba není na vaší straně. Zkuste požadavek zopakovat za okamžik.',
-        buttons: [
-            { label: 'Zkusit znovu', href: app.request.uri, variant: 'primary' },
-            { label: 'Zpět na úvod', href: '/', variant: 'secondary' }
-        ],
-        note: 'Pokud potíže přetrvávají, kontaktujte prosím správce webu.'
-    }) }}
-{% endblock mainHelper %}
-```
+→ [`examples/internal-server-error.500.twig`](examples/internal-server-error.500.twig)
 
 ### D. 503 Maintenance Mode (`maintenance.503.twig`)
 ```twig
