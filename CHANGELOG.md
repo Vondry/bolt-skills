@@ -2,7 +2,9 @@
 
 All notable changes to `tomvondracek/bolt-skills`. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 1.26.0 — 2026-12-27
+
+Fixes from an audit of every skill: an upload sandbox that cannot be switched off from the URL, verifiers that fail when their checker dies, and a ready withdrawal form for shops, mandatory in Czechia from 1 January 2027. Update `public/.htaccess` on live sites first; the steps are under "Migrating a project".
 
 ### Security
 - `bolt-htaccess`: the upload sandbox could be switched off from the URL. `/files/x.svg?a=.pdf` and `/%74humbs/…/x.svg` were served without the `sandbox` policy, because the condition read `%{THE_REQUEST}`, whose query string and percent-encoding belong to the visitor — an SVG with scripts in `files/` ran on the site's origin. The policy now tests the file on disk, and a `BOLT_THUMB` rewrite mark covers thumbnails Bolt renders through PHP. `verify.sh` fails on the old condition and requests both URLs live (Pitfall 12).
