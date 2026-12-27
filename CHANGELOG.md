@@ -2,6 +2,14 @@
 
 All notable changes to `tomvondracek/bolt-skills`. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Fixed
+- `bolt-runtime-extensions`: `LocaleGuardSubscriber` made public responses private. It looked into the session on every page; Symfony counts that as using it and answers `Cache-Control: private`, so a visitor with a session cookie got no shared caching of a JSON file or the sitemap. It leaves the session alone now when the response is `public` and the URL has no locale. `verify.sh` step 2 fails on the version of 1.26.0.
+
+### Migrating a project
+- Copy `skills/bolt-runtime-extensions/examples/LocaleGuardSubscriber.php` over `src/LocaleGuardSubscriber.php`, then `php bin/console cache:clear`.
+
 ## 1.26.0 — 2026-12-27
 
 Fixes from an audit of every skill: an upload sandbox that cannot be switched off from the URL, verifiers that fail when their checker dies, and a ready withdrawal form for shops, mandatory in Czechia from 1 January 2027. Update `public/.htaccess` on live sites first; the steps are under "Migrating a project".

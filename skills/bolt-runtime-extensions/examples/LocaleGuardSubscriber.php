@@ -72,6 +72,12 @@ final class LocaleGuardSubscriber implements EventSubscriberInterface
     public function onResponse(ResponseEvent $event): void
     {
         $request = $event->getRequest();
+        // Looking into the session counts as using it, and Symfony makes such a response private. A public one stays
+        // public: Bolt has written no locale when the URL has none.
+        if ($event->getResponse()->headers->hasCacheControlDirective('public')
+            && ! $request->attributes->has('_locale') && ! $request->query->has('_locale')) {
+            return;
+        }
         // true: a session nobody has opened is not started just to look into it.
         if (! $request->hasSession(true)) {
             return;

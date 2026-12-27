@@ -124,11 +124,19 @@ elif [ -f vendor/autoload.php ]; then
             $request->setSession($session);
             $guard->onResponse(new ResponseEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST, new Response()));
             if ($session->all() !== ["_backend_locale" => "cs"]) { $problems[] = "the session keeps the locale of the URL, or loses the language of the admin"; }
+            // Any look into the session counts as using it, and Symfony then makes the response private.
+            $request = Request::create("/data.json");
+            $session = new Session(new MockArraySessionStorage());
+            $session->start();
+            $request->setSession($session);
+            $used = $session->getUsageIndex();
+            $guard->onResponse(new ResponseEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST, (new Response())->setPublic()));
+            if ($session->getUsageIndex() !== $used) { $problems[] = "a public response turns private for every visitor with a session cookie"; }
         }
         echo $problems ? "FAIL " . implode("; ", $problems) : "OK";
     ' 2>&1)
     if [ "$GUARD_RESULT" = "OK" ]; then
-        echo "PASSED (unknown ?_locale= dropped, unknown locale in the path is a 404, no locale left in the session)"
+        echo "PASSED (unknown ?_locale= dropped, unknown locale in the path is a 404, no locale left in the session, public responses stay public)"
     else
         echo "FAILED: ${GUARD_RESULT#FAIL } — copy examples/LocaleGuardSubscriber.php"
         FAILED=1

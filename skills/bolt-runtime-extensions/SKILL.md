@@ -77,6 +77,8 @@ Bolt's `LocaleSubscriber` sets the request's locale from `?_locale=` without che
 
 **No cookie for a locale nobody reads.** Bolt also stores the locale of the URL in the session and never reads it back, so every visitor of a translated page got a session cookie that is not strictly necessary (§ 89/3 ZEK). The guard removes the value before the response; Symfony sends no cookie for an empty session. The admin's language (`_backend_locale`) and logins are not affected.
 
+**Public responses stay public.** Looking into the session counts as using it, and Symfony then sends `Cache-Control: private`. The guard therefore leaves the session alone when the response is `public` and the URL has no locale (a JSON file, the sitemap): Bolt has stored none there. The version of 1.26.0 looked every time, so each visitor with a session cookie lost the shared cache.
+
 The class belongs on **every** site, single-language ones included. Remove it once a bolt/core release validates the locale itself; `verify.sh` step 2 then has to go with it.
 
 ---
@@ -155,7 +157,7 @@ Run the automated test suite from the project root:
 
 The script verifies:
 1. `src/LocaleLinkExtension.php` exists, passes PHP syntax check (`php -l`), and provides `locale_link` — and, with `vendor/` installed, behaves safely: `javascript:` / `data:` URLs (also mixed case or with a tab inside the scheme) become `#`, `/page?a=1#x` keeps its query string and hash under the `/en` prefix, and a locale outside `app_locales` never becomes a prefix. An older copy without these checks fails here; replace it with `examples/LocaleLinkExtension.php`.
-2. `src/LocaleGuardSubscriber.php` exists and, with `vendor/` installed, drops an unknown `?_locale=`, keeps a known one and answers 404 to an unknown locale in the path and leaves no locale in the session (section 2 D).
+2. `src/LocaleGuardSubscriber.php` exists and, with `vendor/` installed, drops an unknown `?_locale=`, keeps a known one and answers 404 to an unknown locale in the path, leaves no locale in the session and keeps public responses public (section 2 D).
 3. `src/ImageDimensionsExtension.php` exists, provides `image_dimensions`, and integrates with `CacheInterface`.
 4. `src/FileSizeExtension.php` exists and provides `file_size` and `format_file_size`.
 5. `LocaleLinkExtension` gets `$appLocales` (from its `#[Autowire]` attributes, or in older projects from an explicit definition in `config/services.yaml`) and the `app_locales` parameter exists. Warns when the class has the attributes and `services.yaml` still defines the service.
