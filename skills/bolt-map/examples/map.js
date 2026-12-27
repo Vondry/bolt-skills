@@ -92,7 +92,7 @@ const observer = new IntersectionObserver((entries) => {
 
     observer.unobserve(entry.target);
     mount(entry.target).catch((error) => {
-      // No WebGL or a blocked file: the empty box stays, with the directions button on it.
+      // No WebGL or a blocked file: the address behind the map stays visible, with the directions button.
       console.warn('bolt-map: the map could not start', error);
     });
   }

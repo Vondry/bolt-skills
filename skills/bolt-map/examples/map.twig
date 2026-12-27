@@ -4,6 +4,8 @@
   Props (all optional, the defaults come from theme.yaml):
     - latitude, longitude (number): position of the pin; location: in theme.yaml by default
     - zoom (number): 17 by default, close to the place; 3D buildings appear from 14
+    - address (string): shown until the map is drawn, and for good when it cannot be (no WebGL, tile server
+        down, script blocked, print); contact.address in theme.yaml by default
     - class (string): extra classes on the wrapper
 
   The button opens Google Maps with directions to the pin. A plain link: nothing loads until it is clicked.
@@ -22,6 +24,7 @@
 {% set map_latitude = latitude|default(config.get('theme/location/latitude')) %}
 {% set map_longitude = longitude|default(config.get('theme/location/longitude')) %}
 {% set map_zoom = zoom|default(config.get('theme/location/zoom')|default(17)) %}
+{% set map_address = address|default(config.get('theme/contact/address')) %}
 {% set map_i18n = {
     'Map.Title': __('map.title'),
     'Marker.Title': __('map.marker'),
@@ -37,13 +40,17 @@
 
 {% if map_latitude is not null and map_longitude is not null %}
     {# isolate keeps MapLibre's z-index of 99999 inside the map, so the map stays under the cookie banner and sticky headers #}
-    <div class="relative isolate {{ class|default('') }}">
+    <div class="relative isolate rounded-lg bg-surface-2 {{ class|default('') }}">
+        {# Behind the map: the canvas covers it once it is drawn. Screen readers and print always get it. #}
+        {% if map_address %}
+            <p class="absolute inset-0 flex items-center justify-center p-6 text-center text-body text-ink print:static">{{ map_address }}</p>
+        {% endif %}
         <div data-map
              data-map-lat="{{ map_latitude }}"
              data-map-lng="{{ map_longitude }}"
              data-map-zoom="{{ map_zoom }}"
              data-map-i18n="{{ map_i18n|json_encode }}"
-             class="h-96 overflow-hidden rounded-lg border border-stroke bg-surface-2 text-accent print:hidden"></div>
+             class="h-96 overflow-hidden rounded-lg border border-stroke text-accent print:hidden"></div>
         <a class="btn-primary group absolute top-4 left-4 z-10 inline-flex items-center gap-1.5 print:hidden"
            href="https://www.google.com/maps/dir/?api=1&destination={{ map_latitude }},{{ map_longitude }}"
            target="_blank"
