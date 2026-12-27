@@ -19,7 +19,7 @@ Three layers, from fast to real:
 | :--- | :--- | :--- | :--- |
 | `unit` | each class of `src/` alone, with test doubles | nothing | `composer test` / `make test` |
 | `integration` | the booted test kernel: the classes wired as the site uses them (`KernelTest`, `ServiceWiringTest`, the project's own) | nothing (APP_ENV=test) | `composer test` / `make test` |
-| `smoke` | **the site in production mode over HTTP**: every page of `smoke-pages.yaml` and of the sitemap | the project's `var/data` databases, or a running site | `make smoke` / `SMOKE_BASE_URL=https://… make smoke` |
+| `smoke` | **the site in production mode over HTTP**: every page of `smoke-pages.yaml` and of the sitemap | the project's SQLite databases in `var/data`, or a running site | `make smoke` / `SMOKE_BASE_URL=https://… make smoke` |
 
 The first two run in CI on every push. The smoke test catches what the test kernel cannot: a page that fails only with the production container or cache (a service missing outside `dev`, a Twig error hidden by a dev fallback), debug output or `[DOPLNIT]` left on a page, a template that breaks on the real content, a theme asset the production build did not produce. It runs before an upload (locally, on copies of the real databases) and after it (against the live site).
 
@@ -59,12 +59,13 @@ Rules for the suites:
 - **Otherwise** — PHP's built-in server runs the project as production would:
   - `APP_ENV=prod`, `APP_DEBUG=0`, and **every value of `.env` (and `.env.prod`) passed as a real environment variable**, so the machine's `.env.local` (dev mode, local mailer) cannot override them;
   - every `.env` variable that points at `sqlite:///%kernel.project_dir%/var/data/<file>` gets a **copy** of that file (with its `-wal`) in a temporary folder — page views, timed publishing, sessions in the database never touch the real data;
+  - **any other database stops it**: with a MySQL or PostgreSQL URL (or a SQLite file outside `var/data`) in `.env`, the local server is not started and the tests are skipped with the reason. `.env` holds the production values (`bolt-security-hardening` Step 1), so the server would open the live database. Such a site is tested with `SMOKE_BASE_URL`;
   - its own cache and log folders (`APP_CACHE_DIR`, `APP_LOG_DIR`): `bin/console cache:warmup` builds a fresh production cache there first, so a stale `var/cache/prod` cannot hide or cause a failure;
   - `MAILER_DSN=null://null`; trusted hosts and proxies lifted (the pages are requested as `127.0.0.1`);
   - `tests/Smoke/router.php` copies the environment into `$_SERVER` (the built-in server keeps it out, and Dotenv would then load `.env.local`).
   
   The temporary folder is deleted at the end of the run. Not redirected: settings that name a file in `config/` instead of an environment variable — the request analytics database records the smoke requests as a bot (its User-Agent says so) — and `var/sessions`.
-- **No database and no URL** (CI) — the tests are skipped with the reason.
+- **No database that can be copied and no URL** (CI, a MySQL site) — the tests are skipped with the reason.
 
 The checks:
 
@@ -80,12 +81,12 @@ The checks:
 
 ```yaml
 pages:
-  - { path: /, title: 'Zlaté kolo Vysočiny', h1: 'Zlaté kolo Vysočiny' }
-  - { path: /kontakt, title: 'Kontakt', h1: 'Kontakt', contains: [ 'zavod@zlatekolovysociny.cz' ] }
-  - { path: /vysledky/2024, title: 'Výsledky 2024' }
-  - { path: /search?searchTerm=kolo, title: 'Hledání: kolo' }
-  - { path: /trasy, status: 302 }
-  - { path: /historie, redirect: /vysledky }          # an old URL: 301 to this path
+  - { path: /, title: 'Example', h1: 'Example' }
+  - { path: /kontakt, title: 'Kontakt', h1: 'Kontakt', contains: [ 'info@example.cz' ] }
+  - { path: /sluzby/montaz, title: 'Montáž' }
+  - { path: /search?searchTerm=montaz, title: 'Hledání: montaz' }
+  - { path: /akce, status: 302 }
+  - { path: /o-firme, redirect: /o-nas }              # an old URL: 301 to this path
   - { path: /stranka-ktera-neexistuje, status: 404, title: '404' }
 sitemap_limit: 200
 ```
@@ -154,7 +155,7 @@ bash vendor/tomvondracek/bolt-skills/skills/bolt-testing/scripts/verify.sh --no-
 | Symptom | Cause | Fix |
 | :--- | :--- | :--- |
 | `testRunsInProductionMode` fails with `X-Debug-Token` | `SMOKE_BASE_URL` points at the dev server, or the server's `.env` / `.env.local` sets `APP_ENV=dev` | Test production mode: no `.env.local` on the server (`bolt-security-hardening` Step 7) |
-| Every smoke test is skipped | no `var/data/*.sqlite` (CI, fresh clone) | run locally, or set `SMOKE_BASE_URL` |
+| Every smoke test is skipped | no `var/data/*.sqlite` (CI, fresh clone), or `.env` names a database server — the message says which | run locally, or set `SMOKE_BASE_URL` |
 | `Production cache warmup failed` | the production container does not build — a service only configured for `dev`, a missing env variable | read the message; the same error would stop the uploaded site |
 | A page passes locally, fails after the upload | the server's `.env`, PHP version or files differ | the smoke run against `SMOKE_BASE_URL` is the check that matters after an upload |
 | `[DOPLNIT]` fails a page | an operator fact is still a placeholder | fill it in (handover), or keep the page out of the list until it is |
