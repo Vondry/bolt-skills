@@ -6,6 +6,8 @@
 products:
   name: Produkty
   singular_name: Produkt
+  slug: products            # the slug the templates query; bolt-contenttypes rule 9
+  singular_slug: product
   fields:
     title:
       type: text
