@@ -461,9 +461,9 @@ if curl -s --max-time 10 "$BASE_URL" > /dev/null 2>&1; then
     fi
 
     # INV-01: every cookie the site sets itself is in the inventory. Bolt writes the locale into the
-    # session whenever the URL names one (LocaleSubscriber: /<locale>/…, /cs/…, ?_locale=), so a
-    # multilingual site sets a session cookie on its secondary-locale pages even without forms —
-    # request those too. ?_locale= is left out: normal navigation never produces it.
+    # session whenever the URL names one (LocaleSubscriber: /<locale>/…, /cs/…, ?_locale=) and never
+    # reads it, so without LocaleGuardSubscriber (bolt-runtime-extensions) a multilingual site sets a
+    # session cookie nobody needs on its secondary-locale pages — request those too.
     if [ "$CATEGORIES" != "unknown" ]; then
         DEFAULT_LOCALE=$(grep -E '^\s+locale:' config/services.yaml 2>/dev/null | head -n 1 | sed -E "s/.*locale:[[:space:]]*['\"]?([a-z_A-Z]+).*/\1/")
         COOKIE_PATHS="/ /zasady-ochrany-osobnich-udaju"
@@ -490,8 +490,11 @@ if curl -s --max-time 10 "$BASE_URL" > /dev/null 2>&1; then
             pass "no cookie set by $COOKIE_PATHS."
         elif [ -z "$UNLISTED" ]; then
             pass "every cookie set by $COOKIE_PATHS is in the inventory (INV-01)."
+            [ -f src/LocaleGuardSubscriber.php ] || case " $SET_COOKIES" in
+                *PHPSESSID@/??/*|*PHPSESSID@/??_??/*) warn "the session cookie on the /<locale>/ pages holds only a locale nothing reads: it is not strictly necessary (INV-02), whatever the inventory says — add src/LocaleGuardSubscriber.php (bolt-runtime-extensions, section 2 D) and remove the item." ;;
+            esac
         else
-            fail "cookie(s) set by the site but missing from the inventory:$UNLISTED — list them as necessary items (INV-01). A session cookie on /<locale>/ pages comes from Bolt storing the locale in the session; describe it as such, with the session lifetime (framework.session.cookie_lifetime)."
+            fail "cookie(s) set by the site but missing from the inventory:$UNLISTED — add them with their purpose (INV-01). A session cookie on /<locale>/ pages comes from Bolt storing the locale in the session, which nothing reads: do not list it, stop it with src/LocaleGuardSubscriber.php (bolt-runtime-extensions, section 2 D)."
         fi
     fi
 else
