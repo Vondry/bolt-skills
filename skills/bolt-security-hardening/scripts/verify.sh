@@ -55,7 +55,8 @@ while IFS= read -r line; do
         INFO) echo "  ℹ $message" ;;
         *) [ -n "$line" ] && echo "  $line" ;;
     esac
-done < <(php "$SCRIPT_DIR/check-config.php" "$BASE_DIR" 2>&1)
+# A checker that dies prints no FAIL line: without this, a crash would count as a pass.
+done < <(php "$SCRIPT_DIR/check-config.php" "$BASE_DIR" 2>&1 || { s=$?; [ "$s" -le 1 ] || echo "FAIL check-config.php stopped with exit status $s — what follows its last line above was not checked."; })
 SECTION=6
 
 # -------------------------------------------------------------
