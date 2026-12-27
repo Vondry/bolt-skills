@@ -210,7 +210,7 @@ The first entry must be `path: ^/api(/|$)` with `roles: [ROLE_NO_ACCESS]`, and n
 `bin/console debug:config security firewalls.api` must show no `http_basic` (or any other authenticator) — Step 4.
 
 ### 3. Run Verification Script
-Execute the bundled test script (set `BOLT_BASE_URL` to this project's running site for the HTTP checks; default `http://127.0.0.1:8000`):
+It checks the routes, the YAML, the `api:*` permissions (Step 3 — the second line of defence behind the firewall rule), the documentation flags, the firewall rule, the `api` firewall's login and the live endpoints. Execute the bundled test script (set `BOLT_BASE_URL` to this project's running site for the HTTP checks; default `http://127.0.0.1:8000`):
 ```bash
 BOLT_BASE_URL=http://localhost:8080 vendor/tomvondracek/bolt-skills/skills/bolt-disable-api/scripts/verify.sh
 ```
