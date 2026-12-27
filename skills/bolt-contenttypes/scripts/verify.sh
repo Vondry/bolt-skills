@@ -67,7 +67,11 @@ while IFS= read -r line; do
         FAIL) fail "$message" ;;
         *) [ -n "$line" ] && echo "  $line" ;;
     esac
-done < <(php "$SCRIPT_DIR/check-contenttypes.php" "$BASE_DIR" 2>&1; php "$SCRIPT_DIR/admin-icons.php" check "$BASE_DIR" 2>&1)
+# A checker that dies prints no FAIL line: without this, a crash would count as a pass.
+done < <(
+    php "$SCRIPT_DIR/check-contenttypes.php" "$BASE_DIR" 2>&1 || { s=$?; [ "$s" -le 1 ] || echo "FAIL check-contenttypes.php stopped with exit status $s — what follows its last line above was not checked."; }
+    php "$SCRIPT_DIR/admin-icons.php" check "$BASE_DIR" 2>&1 || { s=$?; [ "$s" -le 1 ] || echo "FAIL admin-icons.php stopped with exit status $s — what follows its last line above was not checked."; }
+)
 
 # The same checks Bolt shows in the "Bolt Configuration Notices" box of the admin dashboard
 # (reserved field names, ambiguous slugs, slug `uses`, unknown field types, cache not cleared
