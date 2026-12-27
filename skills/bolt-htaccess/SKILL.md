@@ -190,26 +190,32 @@ The public root, `assets/` and `bundles/` are not covered by the allowlist. Dire
 
 ```apache
 <IfModule mod_authz_core.c>
-    <FilesMatch "(\.(twig|ya?ml|neon|lock|ts|md|psd|ini|sql|sqlite3?|bak|old|orig|swp|log|sh|dist)|^\.DS_Store|^(composer|package|package-lock|tsconfig)\.json|\.config\.[cm]?js)$">
+    <FilesMatch "(?i)(\.(twig|ya?ml|neon|lock|ts|md|psd|ini|inc|sql|sqlite3?|db|bak|old|orig|save|swp|log|sh|dist|pem|key)|~|^(composer|package|package-lock|tsconfig|auth)\.json|\.config\.[cm]?js)$">
         Require all denied
     </FilesMatch>
-    # Environment files (.env, .env.local, …) must never be served, wherever they end up.
-    <FilesMatch "^\.env">
+    # Hidden files (.env, .env.local, .htpasswd, .git-credentials, .DS_Store …) are never served.
+    <FilesMatch "^\.">
         Require all denied
     </FilesMatch>
 </IfModule>
 ```
 
-(The full template repeats both blocks with `Order allow,deny` / `Deny from all` for Apache 2.2.)
+Archives need a rewrite rule, because `files/` may offer `.zip` and `.tgz` downloads that a `FilesMatch` would block as well. In the rewrite block, before the allowlist:
+
+```apache
+    RewriteRule ^(?!files/).*\.(zip|tgz|tar|gz|bz2|xz|zst|7z|rar)$ - [NC,F,L]
+```
 
 | Pattern | Matched files |
 | :--- | :--- |
 | `twig`, `ya?ml`, `neon`, `md` | Templates, configuration, docs copied into `public/` |
 | `lock`, `^(composer\|package\|package-lock\|tsconfig)\.json`, `\.config\.[cm]?js`, `ts` | Dependency manifests and build tooling |
-| `sql`, `sqlite3?`, `bak`, `old`, `orig`, `swp`, `log`, `sh`, `dist` | Database dumps, backups, editor leftovers, logs, scripts |
+| `sql`, `sqlite3?`, `db`, `bak`, `old`, `orig`, `save`, `swp`, `~`, `log`, `sh`, `dist`, `inc` | Database dumps, backups, editor leftovers (`dump.sql~`), logs, scripts |
+| `zip`, `tar`, `gz`, `7z`, … (rewrite rule, not in `files/`) | `backup.zip`, `dump.sql.gz` left in `public/`: the whole site or its database |
+| `pem`, `key`, `^auth\.json` | Private keys, Composer credentials |
 | `ini` | `.user.ini` (per-directory PHP settings on PHP-FPM hosts) |
-| `psd`, `^\.DS_Store` | Design sources, macOS folder metadata (lists file names) |
-| `^\.env` | `.env`, `.env.local`, `.env.prod.local` |
+| `psd` | Design sources |
+| `^\.` | Every hidden file: `.env*`, `.htpasswd`, `.git-credentials`, `.DS_Store`. `/.well-known/…` keeps working — the rule looks at the file name, not the folder |
 
 ---
 
@@ -331,10 +337,10 @@ BOLT_BASE_URL=https://staging.example.cz skills/bolt-htaccess/scripts/verify.sh
 ```
 
 The script performs:
-- **Root `.htaccess` Check:** Confirms `RewriteEngine on`, HTTPS redirect rules, the canonical-host redirect (`www`), and rewrite to `./public`.
+- **Root `.htaccess` Check:** A project without the root file passes when `public/.htaccess` carries the canonical-host and HTTPS rules (document root on `public/`, Step 1). Otherwise confirms `RewriteEngine on`, HTTPS redirect rules, the canonical-host redirect (`www`), and rewrite to `./public`.
 - **Public `.htaccess` Check:** Confirms `AddDefaultCharset UTF-8`, the front controller rules and the `%{THE_REQUEST}` redirects of `/index.php/…` (Pitfall 10).
 - **Allowlist Check:** Tests sample paths against the theme and upload allowlists — built assets and accepted uploads pass, templates, configs, sources, the theme root and `.html` / `.php` uploads are denied.
-- **Safety-net Check:** Tests the `FilesMatch` deny list against sensitive file names, confirms no public asset type is blocked, and that `node_modules`, `.git` and `.env*` are denied. Fails when the PHP rule only matches names ending in `.php` (bypassed with `/info.php/x`, Step 2).
+- **Safety-net Check:** Tests the `FilesMatch` deny list against sensitive file names, confirms no public asset type is blocked, and that `node_modules`, `.git`, hidden files and archives are denied. Fails when the PHP rule only matches names ending in `.php` (bypassed with `/info.php/x`, Step 2).
 - **Security Headers Check:** HSTS, `X-Powered-By` removal, nosniff for static files, sandboxed uploads. Fails when thumbnails rendered by PHP are not marked for the sandbox (`BOLT_THUMB`, Step 4) or when the sandbox is decided from `%{THE_REQUEST}`, which a query string or percent-encoding switches off (Pitfall 12).
 - **Live HTTP Check (if `BOLT_BASE_URL` answers):** theme sources and a fake upload path answer 403 / 404, a built asset answers 200, the headers of a static file, the sandbox policy on a thumbnail Bolt renders (`/thumbs/10×10/bolt-htaccess-probe.svg`, also with `?a=.pdf` and with a percent-encoded `/%74humbs/`), `/index.php/…` redirects to the clean path (Pitfall 10). That last request is sent only when the project's `public/.htaccess` has the Pitfall 10 rules: on a site without them it would itself poison Bolt's cached links for the cache lifetime. Upload the file before checking the site — if the server's copy lacks the rules, the check fails and its one request has that effect. Run it against Apache — PHP's built-in server and `symfony serve` ignore `.htaccess`.
 
