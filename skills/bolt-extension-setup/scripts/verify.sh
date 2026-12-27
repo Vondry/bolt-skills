@@ -344,6 +344,12 @@ if [ -n "${BOLT_BASE_URL:-}" ] && curl -s -k -o /dev/null --max-time 10 "${BOLT_
     PROBE=$(curl -s -k -o /dev/null --max-time 20 -w "%{http_code}" "${BOLT_BASE_URL%/}/?_locale=bolt-probe" || true)
     case "$PROBE" in
         30[1278]) echo "  ✅ /?_locale=bolt-probe answers $PROBE (redirect to the default locale)" ;;
+        200) if [ -f src/LocaleGuardSubscriber.php ]; then
+                 echo "  ✅ /?_locale=bolt-probe answers 200 (the unknown locale is dropped by LocaleGuardSubscriber, bolt-runtime-extensions)"
+             else
+                 echo "  ⚠️  /?_locale=bolt-probe answers 200 (expected a redirect to the default locale)"
+                 WARNINGS=$((WARNINGS+1))
+             fi ;;
         5*) echo "  ❌ /?_locale=bolt-probe answers $PROBE — the canonical template is not found during Bolt's locale redirect (section 1.6)"
             FAILED=1 ;;
         *) echo "  ⚠️  /?_locale=bolt-probe answers $PROBE (expected a redirect to the default locale)"

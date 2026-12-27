@@ -3,7 +3,7 @@ set -e
 
 # Scaffolding script for Bolt runtime extensions
 # Usage: ./scaffold.sh [project-root] [--force]
-# Existing src/*Extension.php files are kept unless --force is given.
+# Existing files in src/ are kept unless --force is given.
 
 PROJECT_ROOT=""
 FORCE=0
@@ -46,7 +46,7 @@ echo "=========================================================="
 # 1. Copy PHP extensions to src/
 echo "--> Installing PHP extensions to src/..."
 mkdir -p "$PROJECT_ROOT/src"
-for ext in LocaleLinkExtension ImageDimensionsExtension FileSizeExtension; do
+for ext in LocaleLinkExtension LocaleGuardSubscriber ImageDimensionsExtension FileSizeExtension; do
     if [ -f "$PROJECT_ROOT/src/$ext.php" ] && [ $FORCE -eq 0 ]; then
         echo "    [skip]   src/$ext.php already exists (use --force to overwrite)"
     else
@@ -72,6 +72,7 @@ fi
 # 3. Syntax check PHP files
 echo "--> Verifying PHP syntax..."
 php -l "$PROJECT_ROOT/src/LocaleLinkExtension.php"
+php -l "$PROJECT_ROOT/src/LocaleGuardSubscriber.php"
 php -l "$PROJECT_ROOT/src/ImageDimensionsExtension.php"
 php -l "$PROJECT_ROOT/src/FileSizeExtension.php"
 
@@ -85,6 +86,7 @@ echo "=========================================================="
 echo " SUCCESS: Runtime extensions successfully installed!"
 echo " Extensions:"
 echo "   - src/LocaleLinkExtension.php (locale_link() function)"
+echo "   - src/LocaleGuardSubscriber.php (only app_locales reach Bolt)"
 echo "   - src/ImageDimensionsExtension.php (image_dimensions() function)"
 echo "   - src/FileSizeExtension.php (file_size & format_file_size filters)"
 echo "=========================================================="

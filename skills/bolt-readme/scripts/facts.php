@@ -240,7 +240,7 @@ if ($useConsole && is_file($project . '/bin/console')) {
 
 // ------------------------------------------------------------------------------------------------- code
 line('## src/');
-$standard = ['Kernel.php', 'LocaleLinkExtension.php', 'ImageDimensionsExtension.php', 'FileSizeExtension.php', 'BoltAuthSecuritySubscriber.php', 'BoltAuthPasswordPolicyExtension.php'];
+$standard = ['Kernel.php', 'LocaleLinkExtension.php', 'LocaleGuardSubscriber.php', 'ImageDimensionsExtension.php', 'FileSizeExtension.php', 'BoltAuthSecuritySubscriber.php', 'BoltAuthPasswordPolicyExtension.php'];
 foreach (glob($project . '/src/*') ?: [] as $path) {
     $name = basename($path);
     if (is_dir($path)) {

@@ -33,7 +33,7 @@ WARNINGS=0
 # -------------------------------------------------------------
 # 1. Check LocaleLinkExtension.php
 # -------------------------------------------------------------
-echo -n "[1/5] Checking src/LocaleLinkExtension.php... "
+echo -n "[1/6] Checking src/LocaleLinkExtension.php... "
 LOCALE_EXT="src/LocaleLinkExtension.php"
 if [ ! -f "$LOCALE_EXT" ]; then
     echo "FAILED: $LOCALE_EXT does not exist."
@@ -64,10 +64,13 @@ else
                 if ($ext->localeLink($url) !== "#") { $problems[] = json_encode($url) . " is not replaced by #"; }
             }
             if ($ext->localeLink("/kapela?a=1#x") !== "/en/kapela?a=1#x") { $problems[] = "query string or hash lost: /kapela?a=1#x -> " . $ext->localeLink("/kapela?a=1#x"); }
+            // Bolt takes any ?_locale= value as the locale; it must not become part of a link.
+            $request->setLocale("/example.com");
+            if ($ext->localeLink("/kontakt") !== "/kontakt") { $problems[] = "an unknown locale becomes a link prefix: /kontakt -> " . $ext->localeLink("/kontakt"); }
             echo $problems ? "FAIL " . implode("; ", $problems) : "OK";
         ' 2>&1)
         case "$LOCALE_RESULT" in
-            OK) echo "PASSED (locale_link verified: unsafe schemes become #, query and hash kept)" ;;
+            OK) echo "PASSED (locale_link verified: unsafe schemes become #, query and hash kept, unknown locales ignored)" ;;
             SKIP*) echo "PASSED (locale_link function present; behaviour not tested: ${LOCALE_RESULT#SKIP })" ;;
             *) echo "FAILED: locale_link ${LOCALE_RESULT#FAIL } — copy examples/LocaleLinkExtension.php"
                FAILED=1 ;;
@@ -78,9 +81,55 @@ else
 fi
 
 # -------------------------------------------------------------
-# 2. Check ImageDimensionsExtension.php
+# 2. Check LocaleGuardSubscriber.php
 # -------------------------------------------------------------
-echo -n "[2/5] Checking src/ImageDimensionsExtension.php... "
+echo -n "[2/6] Checking src/LocaleGuardSubscriber.php... "
+GUARD="src/LocaleGuardSubscriber.php"
+if [ ! -f "$GUARD" ]; then
+    echo "FAILED: $GUARD does not exist — Bolt takes any ?_locale= value as the locale, so /search?_locale=/x answers 500 to anyone. Run scaffold.sh (SKILL.md section 2 D)."
+    FAILED=1
+elif ! php -l "$GUARD" > /dev/null 2>&1; then
+    echo "FAILED: PHP syntax error in $GUARD."
+    FAILED=1
+elif [ -f vendor/autoload.php ]; then
+    GUARD_RESULT=$(php -r '
+        require "vendor/autoload.php";
+        use Symfony\Component\HttpFoundation\{Request, Response};
+        use Symfony\Component\HttpKernel\{HttpKernelInterface, Event\RequestEvent, Exception\NotFoundHttpException};
+        $kernel = new class implements HttpKernelInterface {
+            public function handle(Request $request, int $type = self::MAIN_REQUEST, bool $catch = true): Response { return new Response(); }
+        };
+        $guard = new App\LocaleGuardSubscriber("cs|en");
+        $run = static function (string $url, ?string $route = null) use ($kernel, $guard): Request {
+            $request = Request::create($url);
+            if ($route !== null) { $request->attributes->set("_locale", $route); }
+            $guard->onRequest(new RequestEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST));
+            return $request;
+        };
+        $problems = [];
+        foreach (["/x", "zz", "EN"] as $value) {
+            if ($run("/?_locale=" . rawurlencode($value))->query->has("_locale")) { $problems[] = "?_locale=$value reaches Bolt"; }
+        }
+        if ($run("/?_locale[]=en")->query->has("_locale")) { $problems[] = "?_locale[]= reaches Bolt"; }
+        if ($run("/?_locale=en&a=1")->query->all() !== ["_locale" => "en", "a" => "1"]) { $problems[] = "a known ?_locale= is lost"; }
+        $run("/en/search", "en");
+        try { $run("/qq/search", "qq"); $problems[] = "/qq/search is not a 404"; } catch (NotFoundHttpException) {}
+        echo $problems ? "FAIL " . implode("; ", $problems) : "OK";
+    ' 2>&1)
+    if [ "$GUARD_RESULT" = "OK" ]; then
+        echo "PASSED (unknown ?_locale= dropped, unknown locale in the path is a 404)"
+    else
+        echo "FAILED: ${GUARD_RESULT#FAIL } — copy examples/LocaleGuardSubscriber.php"
+        FAILED=1
+    fi
+else
+    echo "PASSED (vendor/ missing, behaviour not tested)"
+fi
+
+# -------------------------------------------------------------
+# 3. Check ImageDimensionsExtension.php
+# -------------------------------------------------------------
+echo -n "[3/6] Checking src/ImageDimensionsExtension.php... "
 IMG_EXT="src/ImageDimensionsExtension.php"
 if [ ! -f "$IMG_EXT" ]; then
     echo "WARNING: $IMG_EXT not found. Static/theme images without media DB entries may open blank in PhotoSwipe."
@@ -101,9 +150,9 @@ else
 fi
 
 # -------------------------------------------------------------
-# 3. Check FileSizeExtension.php
+# 4. Check FileSizeExtension.php
 # -------------------------------------------------------------
-echo -n "[3/5] Checking src/FileSizeExtension.php... "
+echo -n "[4/6] Checking src/FileSizeExtension.php... "
 FILE_EXT="src/FileSizeExtension.php"
 if [ ! -f "$FILE_EXT" ]; then
     echo "WARNING: $FILE_EXT not found. Downloadable file attachments cannot use |file_size|format_file_size filters."
@@ -124,9 +173,9 @@ else
 fi
 
 # -------------------------------------------------------------
-# 4. Check config/services.yaml configuration
+# 5. Check config/services.yaml configuration
 # -------------------------------------------------------------
-echo -n "[4/5] Checking config/services.yaml service registration & bindings... "
+echo -n "[5/6] Checking config/services.yaml service registration & bindings... "
 SERVICES_FILE="config/services.yaml"
 if [ ! -f "$SERVICES_FILE" ]; then
     echo "FAILED: $SERVICES_FILE not found."
@@ -167,9 +216,9 @@ else
 fi
 
 # -------------------------------------------------------------
-# 5. Verify Symfony Container & Twig Registration
+# 6. Verify Symfony Container & Twig Registration
 # -------------------------------------------------------------
-echo -n "[5/5] Checking Symfony container compilation & Twig registration... "
+echo -n "[6/6] Checking Symfony container compilation & Twig registration... "
 if [ -f "bin/console" ] && command -v php &>/dev/null; then
     if php bin/console lint:container > /dev/null 2>&1; then
         # Check if debug:twig lists our functions/filters
@@ -184,6 +233,10 @@ if [ -f "bin/console" ] && command -v php &>/dev/null; then
             fi
             if [ -f "$FILE_EXT" ] && ! echo "$TWIG_OUT" | grep -q "format_file_size"; then
                 MISSING_TAGS+=("format_file_size filter not registered in Twig environment")
+            fi
+
+            if [ -f "$GUARD" ] && ! php bin/console debug:event-dispatcher kernel.request 2>/dev/null | grep -q "LocaleGuardSubscriber"; then
+                MISSING_TAGS+=("LocaleGuardSubscriber does not listen to kernel.request")
             fi
 
             if [ ${#MISSING_TAGS[@]} -gt 0 ]; then

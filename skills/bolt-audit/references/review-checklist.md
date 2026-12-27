@@ -60,9 +60,9 @@ never "keep, record as deviation".
 - **Severity hints:** `canonical_template` without `@theme/` (`/?_locale=xx` answers 500) → High; no SEO tags / sitemap → Medium; canonical override missing (canonical with record slug or listing query, or `og:url` ≠ canonical) → Medium; dead `meta_robots` / `allow` keys → Low; blueprint text left in `llms.txt` → Low; alias host missing from `SYMFONY_TRUSTED_HOSTS` (alias answers 400) → Medium; request analytics not installed or spool not in `.gitignore` → Low; ALTCHA not installed or a Bolt form unprotected → Medium; a reset template whose `form_theme … only` lacks the ALTCHA theme (the form can't be sent) → High.
 
 ## 9. bolt-runtime-extensions
-- **Script:** the three `src/*Extension.php` files, service registration and bindings, container compilation and Twig registration.
+- **Script:** the three `src/*Extension.php` files, `src/LocaleGuardSubscriber.php`, service registration and bindings, container compilation and Twig registration.
 - **Review:** drift of the PHP files against the examples (`examples.md`, kind `logic`) — security-relevant parts of `LocaleLinkExtension` (query / hash preservation, no open redirect) and the cached disk probe of `ImageDimensionsExtension`; unused extensions are fine (warning expected).
-- **Severity hints:** `locale_link` dropping query strings or building external URLs → High; missing optional extension → Info.
+- **Severity hints:** `locale_link` dropping query strings or building external URLs → High; no `LocaleGuardSubscriber` (`/search?_locale=/x` answers 500 to anyone) → Medium; missing optional extension → Info.
 
 ## 10. bolt-theme-init
 - **Script:** active theme, directory, Component/Container/Page structure and `partials/_master.twig`, no `setcontent` in components, ContentType template bindings, build tooling, compiled assets.
