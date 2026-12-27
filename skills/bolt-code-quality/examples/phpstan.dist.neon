@@ -1,6 +1,9 @@
 parameters:
     level: max
 
+    # A cache of its own: PHPStan's default is one folder in the system's temp directory for all projects.
+    tmpDir: var/cache/phpstan
+
     # The one place that says what is analysed: no path on the command line. bolt-testing's scaffold adds `tests`.
     paths:
         - src

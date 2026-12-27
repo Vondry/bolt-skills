@@ -28,7 +28,8 @@ Project Root (/)
 ├── phpstan.dist.neon           # PHPStan configuration (level max on src/)
 ├── Makefile                    # Developer workflow targets (cscheck, csfix, db-update)
 ├── .gitlab-ci.yml              # CI pipeline (ECS, PHPStan, lint:twig, lint:xliff, lint:yaml)
-└── var/cache/ecs/              # Cache directory for ECS runs (git-ignored, cleared by csclear)
+├── var/cache/ecs/              # Cache directory for ECS runs (git-ignored, cleared by csclear)
+└── var/cache/phpstan/          # Result cache of PHPStan (git-ignored)
 ```
 
 ---
@@ -200,3 +201,8 @@ make stancheck
   - `composer update` running on PHP 8.5 (locally too: your shell's `php` and the IDE's interpreter), a fresh `vendor/` (`rm -rf vendor && composer install`), then `make csfix` for what ECS asks on the new version and `make stancheck`.
   - Keep `symfony.lock`. Without it Flex treats every package as new and runs all its recipes again. They add skeleton files Bolt projects don't use, such as `src/ApiResource/`, `templates/`, `webpack.config.js`, extra `config/routes/*.yaml` and a Postgres service in `compose.yaml`. If it was deleted anyway, keep the regenerated lock, restore the changed tracked files (`git checkout -- .gitignore compose.yaml`) and delete the new untracked ones.
   - Production must run the new PHP before the next deploy: Composer's platform check stops a `vendor/` built for `^8.5` with a fatal error on an older PHP.
+
+### Pitfall 6: "The result cache file could not be read back"
+- **Symptom:** PHPStan stops with an internal error about `…/phpstan/resultCache.php` while another project is analysed at the same time.
+- **Cause:** without `tmpDir`, all projects of a machine share one cache in the system's temp folder; even one after the other they throw each other's results away.
+- **Solution:** `tmpDir: var/cache/phpstan` in `phpstan.dist.neon`, as in `examples/phpstan.dist.neon`.

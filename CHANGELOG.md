@@ -11,10 +11,12 @@ All notable changes to `tomvondracek/bolt-skills`. Versions follow [Semantic Ver
 - `bolt-add-language`: a text of Bolt itself that a project translated for its own language (`label.about`, which Bolt lacks in Czech) was reported missing in English, although Bolt ships it there. Bolt's own catalog of the checked language counts now.
 - `bolt-map`: `verify.sh` failed on a theme that keeps the style URL in `theme.yaml` instead of `js/map.js`.
 - `bolt-audit`: the summary could show `FAIL` with 0 problem lines, because it subtracted a verdict line it had never counted and did not count lines marked only with `❌`; `⚠` lines count as warnings now.
+- `bolt-code-quality`: `phpstan.dist.neon` sets `tmpDir: var/cache/phpstan`. By default all projects of a machine share one result cache, and two analyses at the same time stopped with an internal error (Pitfall 6).
 
 ### Migrating a project
 - Copy `skills/bolt-runtime-extensions/examples/LocaleGuardSubscriber.php` over `src/LocaleGuardSubscriber.php`, then `php bin/console cache:clear`.
 - Run `bolt-asset-caching`'s `verify.sh`; when step 5 warns, set `$maxSize` of `App\ThumbnailGuardSubscriber` in `config/services.yaml` to the size it names.
+- Add `tmpDir: var/cache/phpstan` to `phpstan.dist.neon`.
 
 ## 1.26.0 — 2026-12-27
 
