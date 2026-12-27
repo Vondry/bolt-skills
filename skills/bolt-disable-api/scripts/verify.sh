@@ -32,8 +32,8 @@ FAILED=0
 
 # 1. API Platform routes must stay registered: Bolt's admin listings generate IRIs from them
 #    ("Unable to generate an IRI for the item of type Bolt\Entity\Content" otherwise).
-#    The API is blocked by the firewall rule (check 4), not by removing routes.
-echo -n "[1/6] Checking that API Platform routes stay registered (needed by the admin)... "
+#    The API is blocked by the firewall rule (check 5), not by removing routes.
+echo -n "[1/7] Checking that API Platform routes stay registered (needed by the admin)... "
 API_ROUTE_COUNT=$(php bin/console debug:router 2>/dev/null | grep -c " _api_" || true)
 
 if [ "${API_ROUTE_COUNT:-0}" -gt 0 ]; then
@@ -47,7 +47,7 @@ else
 fi
 
 # 2. Check YAML Linting
-echo -n "[2/6] Validating YAML configuration files... "
+echo -n "[2/7] Validating YAML configuration files... "
 if php bin/console lint:yaml config --parse-tags > /dev/null 2>&1; then
     echo "PASSED"
 else
@@ -55,8 +55,37 @@ else
     FAILED=1
 fi
 
-# 3. Check Configuration Flags
-echo -n "[3/6] Checking api_platform configuration flags... "
+# 3. Permissions: the second line of defence. If the firewall rule (check 5) is ever removed or narrowed,
+#    Bolt's stock `api:get: [ PUBLIC_ACCESS ]` would publish every record.
+echo -n "[3/7] Checking the api:* permissions... "
+API_PERMISSIONS=$(php -r '
+    require "vendor/autoload.php";
+    $global = (Symfony\Component\Yaml\Yaml::parseFile("config/bolt/permissions.yaml", Symfony\Component\Yaml\Yaml::PARSE_CUSTOM_TAGS)["global"] ?? null) ?: [];
+    foreach (["api:get", "api:post", "api:delete"] as $name) {
+        // A missing key falls back to nobody; anonymous visitors and every logged-in user are "open".
+        $open = array_intersect((array) ($global[$name] ?? []), ["PUBLIC_ACCESS", "IS_AUTHENTICATED_ANONYMOUSLY", "ROLE_USER"]);
+        if ($open) { echo "OPEN $name [", implode(", ", $open), "]\n"; }
+    }
+    if (! empty($global["api_admin"])) { echo "MENU\n"; }
+    echo "DONE\n";
+' 2>&1 || true)
+if ! echo "$API_PERMISSIONS" | grep -q '^DONE$'; then
+    echo "FAILED (config/bolt/permissions.yaml could not be read)"
+    echo "$API_PERMISSIONS" | head -n 3 | sed 's/^/  /'
+    FAILED=1
+elif echo "$API_PERMISSIONS" | grep -q '^OPEN '; then
+    echo "FAILED"
+    echo "$API_PERMISSIONS" | grep '^OPEN ' | sed 's/^OPEN /  /; s/$/ — only the firewall rule keeps this closed. Set it to [ ROLE_ADMIN ] (Step 3)./'
+    FAILED=1
+else
+    echo "PASSED (no api:* permission for visitors or plain users)"
+fi
+if echo "$API_PERMISSIONS" | grep -q '^MENU$'; then
+    echo "  WARNING: api_admin is set — the admin menu still shows \"Bolt API\", which answers an error. Set it to [] (Step 3)."
+fi
+
+# 4. Check Configuration Flags
+echo -n "[4/7] Checking api_platform configuration flags... "
 # debug:config with a path prints the resolved value alone (independent of key order).
 config_value() {
     php bin/console debug:config api_platform "$1" 2>/dev/null | grep -vE '^[[:space:]]*(=+|Current configuration.*)?[[:space:]]*$' | tail -n 1 | tr -d '[:space:]' || true
@@ -67,7 +96,7 @@ GRAPHIQL_FLAG=$(config_value graphql.graphiql.enabled)
 if [ "$DOCS_FLAG" = "false" ] && [ "$GRAPHIQL_FLAG" = "false" ]; then
     echo "PASSED (docs: disabled, graphiql: disabled)"
 else
-    echo "WARNING / NOTICE"
+    echo "FAILED"
     echo "  enable_docs: '$DOCS_FLAG' (expected: false)"
     echo "  graphiql.enabled: '$GRAPHIQL_FLAG' (expected: false)"
     FAILED=1
@@ -78,9 +107,9 @@ if [ -f config/packages/nelmio_cors.yaml ] && grep -qE "^[[:space:]]+'\^/':" con
     echo "  WARNING: config/packages/nelmio_cors.yaml applies CORS to every path ('^/') — limit it to '^/api/' (Step 5)."
 fi
 
-# 4. Firewall: the first access_control rule matching /api must deny everyone. It is the only
+# 5. Firewall: the first access_control rule matching /api must deny everyone. It is the only
 #    thing that blocks API requests, since the routes stay registered.
-echo -n "[4/6] Checking the ^/api(/|\$) firewall rule... "
+echo -n "[5/7] Checking the ^/api(/|\$) firewall rule... "
 FIRST_API_RULE=$(php bin/console debug:config security access_control 2>/dev/null | awk '
     /^[[:space:]]*path:/ { path = $2; inrule = (path ~ /^\^\/api/); next }
     inrule && /^[[:space:]]*- / { sub(/^[[:space:]]*- /, ""); print path " " $0; exit }
@@ -95,10 +124,10 @@ else
     FAILED=1
 fi
 
-# 5. No login on /api: Bolt's stock `api` firewall authenticates HTTP basic credentials before
+# 6. No login on /api: Bolt's stock `api` firewall authenticates HTTP basic credentials before
 #    access_control denies the request, so a blocked API still answers 401 to a wrong password and 403
 #    to the right one — a password oracle with its own, laxer throttle and without the login's ALTCHA.
-echo -n "[5/6] Checking that the api firewall has no login... "
+echo -n "[6/7] Checking that the api firewall has no login... "
 API_FIREWALL=$(php bin/console debug:config security firewalls.api 2>/dev/null || true)
 API_AUTH=$(echo "$API_FIREWALL" | grep -oE '^(http_basic|form_login|json_login|login_link|access_token|remote_user|x509|remember_me|custom_authenticators?):' | tr -d ':' | tr '\n' ' ' || true)
 if ! echo "$API_FIREWALL" | grep -qE '^pattern:'; then
@@ -113,7 +142,7 @@ else
     FAILED=1
 fi
 
-# 6. Check HTTP Endpoints if server is reachable
+# 7. Check HTTP Endpoints if server is reachable
 BASE_URL="${BOLT_BASE_URL:-http://127.0.0.1:8000}"  # set BOLT_BASE_URL to this project's running site
 # A local Apache with the project's root .htaccess (bolt-asset-caching/scripts/serve-apache.sh) answers
 # plain HTTP with the HTTPS redirect: tell it a TLS proxy is in front, as the bolt-htaccess and delivery
@@ -121,7 +150,7 @@ BASE_URL="${BOLT_BASE_URL:-http://127.0.0.1:8000}"  # set BOLT_BASE_URL to this 
 LOCAL_PROTO="X-Forwarded-Proto:"  # curl: "Name:" sends no header
 echo "$BASE_URL" | grep -qE '^http://(127\.0\.0\.1|localhost|\[::1\])(:|/|$)' && LOCAL_PROTO="X-Forwarded-Proto: https"
 live_curl() { curl -H "$LOCAL_PROTO" "$@"; }
-echo -n "[6/6] Checking HTTP endpoints against $BASE_URL... "
+echo -n "[7/7] Checking HTTP endpoints against $BASE_URL... "
 # 10 s: a production site on a cold cache (or behind a CDN) often needs more than 2 s; a closed
 # port still fails at once.
 if live_curl -s --max-time 10 "$BASE_URL" > /dev/null 2>&1; then
