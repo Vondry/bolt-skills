@@ -7,7 +7,8 @@ description: >-
   disk image resolution needed by PhotoSwipe (image_dimensions), and App\FileSizeExtension
   for human-readable download sizes (file_size, format_file_size), and
   App\LocaleGuardSubscriber, which stops unknown ?_locale= values that Bolt accepts
-  (HTTP 500 for any visitor), all wired through #[Autowire] attributes with no service
+  (HTTP 500 for any visitor) and the session cookie Bolt sets on translated pages, all
+  wired through #[Autowire] attributes with no service
   definitions in config/services.yaml.
 ---
 
@@ -43,351 +44,21 @@ src/
 ### A. `src/LocaleLinkExtension.php`
 Ensures navigation menus and anchor links work predictably across all languages without forcing developers to hardcode `/en/` or write complex Twig conditions in every template.
 
-```php
-<?php
-
-declare(strict_types=1);
-
-namespace App;
-
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\HttpFoundation\RequestStack;
-use Twig\Extension\AbstractExtension;
-use Twig\TwigFunction;
-
-/**
- * Twig extension providing the `locale_link()` function.
- *
- * Automatically prefixes internal URLs with the current request locale when
- * viewing non-default language versions (e.g. `/en/sluzby`), while keeping
- * links clean on the default language (e.g. `/sluzby`).
- *
- * Links often come from editable fields (buttons, cards), so only safe schemes pass:
- * http, https, mailto and tel. Anything else (`javascript:`, `data:`) becomes `#`.
- */
-class LocaleLinkExtension extends AbstractExtension
-{
-    private const SAFE_SCHEMES = ['http', 'https', 'mailto', 'tel'];
-
-    public function __construct(
-        private readonly RequestStack $requestStack,
-        #[Autowire('%app_locales%')]
-        private readonly string $appLocales, // e.g. "cs|en"
-        #[Autowire('%locale%')]
-        private readonly string $defaultLocale, // e.g. "cs"
-    ) {
-    }
-
-    public function getFunctions(): array
-    {
-        return [
-            new TwigFunction('locale_link', [$this, 'localeLink']),
-        ];
-    }
-
-    /**
-     * Normalize a path so it matches the current request locale: strip any existing
-     * locale prefix and re-add the current one, or none when on the default locale.
-     */
-    public function localeLink(string $path): string
-    {
-        $path = mb_trim($path);
-
-        // Absolute URLs (and protocol-relative ones) are external — leave them untouched,
-        // as long as the scheme is one a link may safely use.
-        if ($this->isAbsoluteUrl($path)) {
-            return $this->hasSafeScheme($path) ? $path : '#';
-        }
-
-        // Pure fragment (e.g. "#kontakt") or query string — keep it relative to the
-        // current page; prepending "/" would force a jump back to the homepage.
-        if ($path !== '' && ($path[0] === '#' || $path[0] === '?')) {
-            return $path;
-        }
-
-        $request = $this->requestStack->getCurrentRequest();
-        $locale = $request?->getLocale() ?: $this->defaultLocale;
-        // Bolt takes any ?_locale= value as the locale: "/example.com" would turn every link of the
-        // page into "//example.com/…". Only the site's own locales become a prefix.
-        if (! in_array($locale, explode('|', $this->appLocales), true)) {
-            $locale = $this->defaultLocale;
-        }
-
-        $stripped = $this->stripLocale($path);
-
-        if ($locale === $this->defaultLocale) {
-            return $stripped === '' ? '/' : $stripped;
-        }
-
-        // The localized homepage is '/{_locale}/' (Bolt's homepage_locale route, with the
-        // slash); '/en' would cost a redirect.
-        return '/' . $locale . $stripped;
-    }
-
-    /**
-     * Detect whether the given string is a full URL rather than a site-relative path.
-     */
-    private function isAbsoluteUrl(string $path): bool
-    {
-        if ($this->scheme($path) !== null || str_starts_with($path, '//')) {
-            return true;
-        }
-
-        return preg_match('~^[a-z0-9-]+(\.[a-z0-9-]+)+([/?#].*)?$~i', $path) === 1;
-    }
-
-    private function hasSafeScheme(string $url): bool
-    {
-        $scheme = $this->scheme($url);
-
-        // Protocol-relative (//host) and bare domains (example.cz/page) have no scheme.
-        return $scheme === null || in_array($scheme, self::SAFE_SCHEMES, true);
-    }
-
-    /**
-     * The URL scheme, lower-cased, as a browser reads it: control characters and whitespace
-     * inside the scheme ("java\tscript:") are ignored by browsers, so they are removed first.
-     */
-    private function scheme(string $url): ?string
-    {
-        $cleaned = (string) preg_replace('/[\x00-\x20]+/', '', $url);
-
-        return preg_match('/^([a-z][a-z0-9+.-]*):/i', $cleaned, $match) === 1 ? mb_strtolower($match[1]) : null;
-    }
-
-    /**
-     * Remove a leading configured locale segment from a path, if present.
-     */
-    private function stripLocale(string $path): string
-    {
-        $path = '/' . mb_ltrim($path, '/');
-        $locales = implode('|', array_map(
-            static fn (string $locale): string => preg_quote($locale, '#'),
-            explode('|', $this->appLocales),
-        ));
-
-        $stripped = preg_replace('#^/(?:' . $locales . ')(?=/|$)#', '', $path);
-
-        return $stripped === '' || $stripped === null ? '/' : $stripped;
-    }
-}
-```
+→ [`examples/LocaleLinkExtension.php`](examples/LocaleLinkExtension.php)
 
 ---
 
 ### B. `src/ImageDimensionsExtension.php`
 Solves the PhotoSwipe v5 issue where images without Bolt Media database entries collapse to 0×0. It reads `getimagesize()` once from disk and caches the width/height in Symfony Cache, invalidating instantly if the file is replaced. It is the **fallback**: images picked from the media library already have their dimensions in the database (`image|media`).
 
-```php
-<?php
-
-declare(strict_types=1);
-
-namespace App;
-
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Contracts\Cache\CacheInterface;
-use Symfony\Contracts\Cache\ItemInterface;
-use Twig\Extension\AbstractExtension;
-use Twig\TwigFunction;
-
-/**
- * Resolves intrinsic image dimensions from disk with Symfony Cache.
- *
- * PhotoSwipe lightbox requires intrinsic width and height before opening slides
- * to size and animate them without layout shifts.
- *
- * Images managed by Bolt store their dimensions in the media library; read those
- * first with the `media` filter — a database read, no disk access:
- *
- *     {% set media = image|media %}{{ media.width }}×{{ media.height }}
- *
- * This function is the fallback for images without a media entry: static theme
- * assets (`image_dimensions(asset('img/hero.jpg'))`) and image fields whose `media`
- * id is empty because the filename was set without picking the file from the
- * library (`image_dimensions(record.image.path)`). It inspects the file on disk and
- * caches the result for 1 week, invalidating when the file's mtime changes.
- */
-class ImageDimensionsExtension extends AbstractExtension
-{
-    /** @var array<string, array{width: int, height: int}> */
-    private array $dimensions = [];
-
-    public function __construct(
-        #[Autowire('%kernel.project_dir%')]
-        private readonly string $projectDir,
-        private readonly CacheInterface $cache,
-    ) {
-    }
-
-    public function getFunctions(): array
-    {
-        return [
-            new TwigFunction('image_dimensions', [$this, 'getImageDimensions']),
-        ];
-    }
-
-    /**
-     * @return array{width: int, height: int}
-     */
-    public function getImageDimensions(string $imageUrl): array
-    {
-        return $this->dimensions[$imageUrl] ??= $this->resolveImageDimensions($imageUrl);
-    }
-
-    /**
-     * @return array{width: int, height: int}
-     */
-    private function resolveImageDimensions(string $imageUrl): array
-    {
-        $empty = ['width' => 0, 'height' => 0];
-        $urlPath = parse_url($imageUrl, PHP_URL_PATH);
-
-        if (! is_string($urlPath) || $urlPath === '') {
-            return $empty;
-        }
-
-        $publicDir = realpath($this->projectDir . '/public');
-        $imagePath = realpath($this->projectDir . '/public/' . mb_ltrim(rawurldecode($urlPath), '/'));
-
-        // Reject paths climbing out of public/ directory
-        if (
-            $publicDir === false
-            || $imagePath === false
-            || ! str_starts_with($imagePath, $publicDir . DIRECTORY_SEPARATOR)
-        ) {
-            return $empty;
-        }
-
-        // Cache across requests using file mtime to invalidate on asset updates
-        $cacheKey = 'image_dimensions.' . hash('xxh128', $imagePath . '|' . filemtime($imagePath));
-
-        return $this->cache->get($cacheKey, static function (ItemInterface $item) use ($imagePath, $empty): array {
-            $size = @getimagesize($imagePath);
-
-            if ($size === false) {
-                // Short cache on failures in case the asset is being uploaded
-                $item->expiresAfter(60);
-
-                return $empty;
-            }
-
-            // 1 week cache on success
-            $item->expiresAfter(604800);
-
-            return ['width' => $size[0], 'height' => $size[1]];
-        });
-    }
-}
-```
+→ [`examples/ImageDimensionsExtension.php`](examples/ImageDimensionsExtension.php)
 
 ---
 
 ### C. `src/FileSizeExtension.php`
 Provides byte counting and readable formatting for file attachments and downloads. `|file_size` takes the file's public path (`field.path`) and, like `ImageDimensionsExtension`, refuses paths outside `public/`.
 
-```php
-<?php
-
-declare(strict_types=1);
-
-namespace App;
-
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Twig\Extension\AbstractExtension;
-use Twig\TwigFilter;
-
-/**
- * Twig extension for formatting file sizes and byte counts.
- *
- * Provides filters for downloadable files, PDF brochures, and media attachments. The filter is
- * `format_file_size`, not `format_bytes`: Bolt core already has a `format_bytes` filter
- * (binary units, used by the admin), and of two filters with one name only one runs.
- *
- *   {{ record.attachment|file_size|format_file_size }}
- */
-class FileSizeExtension extends AbstractExtension
-{
-    public function __construct(
-        #[Autowire('%kernel.project_dir%')]
-        private readonly string $projectDir,
-    ) {
-    }
-
-    public function getFilters(): array
-    {
-        return [
-            new TwigFilter('file_size', [$this, 'getFileSize']),
-            new TwigFilter('format_file_size', [$this, 'formatBytes']),
-        ];
-    }
-
-    /**
-     * Formats a byte count into a human-readable string (e.g. "1.25 MB", "450 kB").
-     *
-     * Decimal (SI) units, as the labels say and as file managers show them: 1 kB = 1000 B.
-     * Pass the separator of the page's language: {{ size|format_file_size(1, ',') }} → "1,3 MB".
-     */
-    public function formatBytes(int $bytes, int $decimals = 2, string $decimalPoint = '.'): string
-    {
-        if ($bytes <= 0) {
-            return '0 B';
-        }
-
-        $units = ['B', 'kB', 'MB', 'GB', 'TB'];
-        $power = 0;
-        $value = (float) $bytes;
-        // Compare the rounded value, so 999 999 B reads "1 MB", not "1000 kB".
-        while (round($value, $decimals) >= 1000 && $power < count($units) - 1) {
-            $value /= 1000;
-            ++$power;
-        }
-
-        $number = number_format($value, $power === 0 ? 0 : $decimals, $decimalPoint, '');
-        if (str_contains($number, $decimalPoint)) {
-            $number = mb_rtrim(mb_rtrim($number, '0'), $decimalPoint);
-        }
-
-        return $number . ' ' . $units[$power];
-    }
-
-    /**
-     * Gets file size in bytes from the public directory.
-     *
-     * Pass the public path of the file — for Bolt file fields that is the field's `path`
-     * (`record.brochure.path|file_size`, e.g. "/files/2026-01/manual.pdf"); the field's
-     * plain string value is relative to files/ and would not resolve.
-     *
-     * @param string $filePath Public URL path (e.g. "/files/manual.pdf")
-     * @return int File size in bytes, or 0 if file is missing/unreadable or outside public/
-     */
-    public function getFileSize(string $filePath): int
-    {
-        $urlPath = parse_url($filePath, PHP_URL_PATH);
-        if (! is_string($urlPath) || $urlPath === '') {
-            return 0;
-        }
-
-        $publicDir = realpath($this->projectDir . '/public');
-        $realPath = realpath($this->projectDir . '/public/' . mb_ltrim(rawurldecode($urlPath), '/'));
-
-        // realpath() resolves "..", so this also rejects paths climbing out of public/
-        // (the value can come from editable content).
-        if (
-            $publicDir === false
-            || $realPath === false
-            || ! str_starts_with($realPath, $publicDir . DIRECTORY_SEPARATOR)
-            || ! is_file($realPath)
-        ) {
-            return 0;
-        }
-
-        $size = filesize($realPath);
-
-        return $size === false ? 0 : $size;
-    }
-}
-```
+→ [`examples/FileSizeExtension.php`](examples/FileSizeExtension.php)
 
 ---
 
@@ -400,68 +71,11 @@ Bolt's `LocaleSubscriber` sets the request's locale from `?_locale=` without che
 | `/search?_locale=zz` | 200, but two more cache entries per invented value (menus; also every `{% cache %}` fragment) | 200, default locale |
 | `/qq/search` | 200 | 404 |
 | `/<missing page>?_locale=/x` | **500** instead of the 404 page | 404 |
-| `/en/search`, `/search?_locale=en` | 200, English | 200, English |
+| `/en/search`, `/search?_locale=en` | 200, English, and a `PHPSESSID` cookie | 200, English, no cookie |
 
-```php
-<?php
+→ [`examples/LocaleGuardSubscriber.php`](examples/LocaleGuardSubscriber.php)
 
-declare(strict_types=1);
-
-namespace App;
-
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\EventDispatcher\EventSubscriberInterface;
-use Symfony\Component\HttpKernel\Event\RequestEvent;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use Symfony\Component\HttpKernel\KernelEvents;
-
-/**
- * Lets only the site's own locales through to Bolt.
- *
- * Bolt's LocaleSubscriber takes any `?_locale=` value as the request's locale, and the search route
- * accepts any `/{_locale}/search`. The value reaches cache keys and links: `/search?_locale=/x`
- * answers 500 (the menu's cache key must not contain "/"), and every invented locale adds
- * its own copies of the cached menu and fragments.
- *
- * An unknown `?_locale=` is dropped, so the page renders in its own locale; an unknown locale in
- * the path is a 404. Remove the class once a bolt/core release validates the locale itself.
- */
-final class LocaleGuardSubscriber implements EventSubscriberInterface
-{
-    public function __construct(
-        #[Autowire('%app_locales%')]
-        private readonly string $appLocales, // e.g. "cs|en"
-    ) {
-    }
-
-    public static function getSubscribedEvents(): array
-    {
-        // After the router (32) has set the route's _locale, before Bolt's LocaleSubscriber (20).
-        return [
-            KernelEvents::REQUEST => ['onRequest', 25],
-        ];
-    }
-
-    /**
-     * Also runs on sub-requests: the error page is one, and it keeps the query string.
-     */
-    public function onRequest(RequestEvent $event): void
-    {
-        $request = $event->getRequest();
-        $locales = explode('|', $this->appLocales);
-
-        // all() instead of get(): ?_locale[]=x is an array.
-        if ($request->query->has('_locale') && ! in_array($request->query->all()['_locale'], $locales, true)) {
-            $request->query->remove('_locale');
-        }
-
-        $locale = $request->attributes->get('_locale');
-        if ($locale !== null && ! in_array($locale, $locales, true)) {
-            throw new NotFoundHttpException('Unknown locale in the URL.');
-        }
-    }
-}
-```
+**No cookie for a locale nobody reads.** Bolt also stores the locale of the URL in the session and never reads it back, so every visitor of a translated page got a session cookie that is not strictly necessary (§ 89/3 ZEK). The guard removes the value before the response; Symfony sends no cookie for an empty session. The admin's language (`_backend_locale`) and logins are not affected.
 
 The class belongs on **every** site, single-language ones included. Remove it once a bolt/core release validates the locale itself; `verify.sh` step 2 then has to go with it.
 
@@ -541,7 +155,7 @@ Run the automated test suite from the project root:
 
 The script verifies:
 1. `src/LocaleLinkExtension.php` exists, passes PHP syntax check (`php -l`), and provides `locale_link` — and, with `vendor/` installed, behaves safely: `javascript:` / `data:` URLs (also mixed case or with a tab inside the scheme) become `#`, `/page?a=1#x` keeps its query string and hash under the `/en` prefix, and a locale outside `app_locales` never becomes a prefix. An older copy without these checks fails here; replace it with `examples/LocaleLinkExtension.php`.
-2. `src/LocaleGuardSubscriber.php` exists and, with `vendor/` installed, drops an unknown `?_locale=`, keeps a known one and answers 404 to an unknown locale in the path (section 2 D).
+2. `src/LocaleGuardSubscriber.php` exists and, with `vendor/` installed, drops an unknown `?_locale=`, keeps a known one and answers 404 to an unknown locale in the path and leaves no locale in the session (section 2 D).
 3. `src/ImageDimensionsExtension.php` exists, provides `image_dimensions`, and integrates with `CacheInterface`.
 4. `src/FileSizeExtension.php` exists and provides `file_size` and `format_file_size`.
 5. `LocaleLinkExtension` gets `$appLocales` (from its `#[Autowire]` attributes, or in older projects from an explicit definition in `config/services.yaml`) and the `app_locales` parameter exists. Warns when the class has the attributes and `services.yaml` still defines the service.

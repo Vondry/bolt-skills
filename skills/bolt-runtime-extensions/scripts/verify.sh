@@ -95,7 +95,8 @@ elif [ -f vendor/autoload.php ]; then
     GUARD_RESULT=$(php -r '
         require "vendor/autoload.php";
         use Symfony\Component\HttpFoundation\{Request, Response};
-        use Symfony\Component\HttpKernel\{HttpKernelInterface, Event\RequestEvent, Exception\NotFoundHttpException};
+        use Symfony\Component\HttpFoundation\Session\{Session, Storage\MockArraySessionStorage};
+        use Symfony\Component\HttpKernel\{HttpKernelInterface, Event\RequestEvent, Event\ResponseEvent, Exception\NotFoundHttpException};
         $kernel = new class implements HttpKernelInterface {
             public function handle(Request $request, int $type = self::MAIN_REQUEST, bool $catch = true): Response { return new Response(); }
         };
@@ -114,10 +115,20 @@ elif [ -f vendor/autoload.php ]; then
         if ($run("/?_locale=en&a=1")->query->all() !== ["_locale" => "en", "a" => "1"]) { $problems[] = "a known ?_locale= is lost"; }
         $run("/en/search", "en");
         try { $run("/qq/search", "qq"); $problems[] = "/qq/search is not a 404"; } catch (NotFoundHttpException) {}
+        if (! method_exists($guard, "onResponse")) {
+            $problems[] = "the locale stays in the session (a PHPSESSID cookie on every /<locale>/ page)";
+        } else {
+            $request = Request::create("/en/");
+            $session = new Session(new MockArraySessionStorage());
+            $session->set("_locale", "en"); $session->set("_backend_locale", "cs");
+            $request->setSession($session);
+            $guard->onResponse(new ResponseEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST, new Response()));
+            if ($session->all() !== ["_backend_locale" => "cs"]) { $problems[] = "the session keeps the locale of the URL, or loses the language of the admin"; }
+        }
         echo $problems ? "FAIL " . implode("; ", $problems) : "OK";
     ' 2>&1)
     if [ "$GUARD_RESULT" = "OK" ]; then
-        echo "PASSED (unknown ?_locale= dropped, unknown locale in the path is a 404)"
+        echo "PASSED (unknown ?_locale= dropped, unknown locale in the path is a 404, no locale left in the session)"
     else
         echo "FAILED: ${GUARD_RESULT#FAIL } — copy examples/LocaleGuardSubscriber.php"
         FAILED=1
