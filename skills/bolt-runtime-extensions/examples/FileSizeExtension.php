@@ -15,7 +15,7 @@ use Twig\TwigFilter;
  * `format_file_size`, not `format_bytes`: Bolt core already has a `format_bytes` filter
  * (binary units, used by the admin), and of two filters with one name only one runs.
  *
- *   {{ record.attachment|file_size|format_file_size }}
+ *   {{ record.attachment.path|file_size|format_file_size }}
  */
 class FileSizeExtension extends AbstractExtension
 {
