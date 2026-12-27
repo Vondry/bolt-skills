@@ -4,7 +4,8 @@ description: >-
   Use this skill whenever setting up, optimizing, or debugging client/CDN HTTP caching
   for Bolt CMS images, thumbnails, CSS, JS, and PDFs. Resolves the critical Symfony
   SessionListener bug where stateful firewalls rewrite League Glide's public 1-year
-  thumbnail cache to private/no-cache, configures Bolt's save_files thumbnail disk dump,
+  thumbnail cache to private/no-cache, sets Bolt's save_files for the installed version, limits
+  the thumbnail variants anonymous visitors can create,
   sets up Apache mod_expires and Nginx static expires rules, establishes frontend
   asset cache-busting (?v=X.X), and checks end to end — Apache with the project's .htaccess
   plus PHP-FPM, or production — that every thumbnail and upload is served from disk with ETag,
@@ -65,8 +66,9 @@ Browser / CDN
          └── Handled by Symfony / Bolt ImageController
              │
              ├── Bypass Firewall (security.yaml): No session touched -> Glide sends public, max-age=31536000.
-             └── Disk Dump (config/bolt/config.yaml save_files: true):
-                 Saves to public/thumbs/ so subsequent requests hit Layer 1 directly!
+             ├── ThumbnailGuardSubscriber: caps the size, keeps the newest 40 variants per image.
+             └── Disk Dump (config/bolt/config.yaml save_files, Step 2): on a bolt/core that saves
+                 to the URL's path, subsequent requests hit Layer 1 directly.
 ```
 
 ---
@@ -92,32 +94,24 @@ security:
 
 ---
 
-### Step 2: Enable Thumbnail Disk Caching (`save_files: true`)
-File: `config/bolt/config.yaml`
+### Step 2: Thumbnail Files (`save_files`) and Their Limit
+File: `config/bolt/config.yaml` ([`examples/config_snippet.yaml`](examples/config_snippet.yaml))
 
-Ensure `save_files: true` is configured in the `thumbnails` section:
+`thumbnails.save_files` makes Bolt write each generated thumbnail to `public/thumbs/`, so the web server can answer the next request without PHP. **Whether that works depends on bolt/core:**
 
-```yaml
-# config/bolt/config.yaml
+| bolt/core | `save_files` | Why |
+| :--- | :--- | :--- |
+| 6.0.1 – 6.1.x | **`false`** | These versions save to `public/thumbs/<w>_<h>_<q>_<fit>_<location>/` (e.g. `400_300_80_crop_files/`), a path no thumbnail URL points to. The web server never finds the file: every `/thumbs/…` request runs PHP anyway (with Glide's headers from section 1), and each size leaves a second copy on the disk that nobody reads. |
+| a release that saves to the path of the URL | `true` | The first request generates the thumbnail, every later one is a static file. |
 
-thumbnails:
-  default_thumbnail: [ 320, 240 ]
-  default_image: [ 1000, 750 ]
-  quality: 80
-  cropping: crop
-  # Save generated thumbnails directly to public/thumbs/ on disk
-  save_files: true
-  allow_upscale: false
+No fix is coming in 6.x: bolt/core PRs #3828 and #3829 were closed unmerged, and the maintainers plan a new thumbnail route for Bolt 7 (bolt/core #3840). Thumbnails keep working, just through PHP. After switching to `false`, delete the unused `public/thumbs/*_files/` folders (locally and on the server). `scripts/verify.sh` reads the installed version's code and says which value it needs; the delivery check (section 4) shows where each thumbnail actually comes from.
 
-# The upload whitelist (accept_file_types / accept_media_types) is part of
-# bolt-security-hardening (examples/config_snippet.yaml).
-```
+**Limit the variants: `src/ThumbnailGuardSubscriber.php`.** Bolt renders any size anybody asks for and keeps every result in `var/cache/thumbnails/<file>/`. A loop over `/thumbs/1x1/…`, `/thumbs/1x2/…` needs no login, writes a new file with each request and fills the disk of a shared host; one `/thumbs/9000x9000/…` ties up a PHP worker for seconds. Copy [`examples/ThumbnailGuardSubscriber.php`](examples/ThumbnailGuardSubscriber.php) to `src/` (autowired, no configuration):
 
-* **How this operates:**
-  1. **First request:** The file does not exist on disk in `public/thumbs/`. The request hits PHP, generates the thumbnail, streams it back to the user, and dumps the binary to `public/thumbs/{parameters}/{filename}`.
-  2. **Subsequent requests:** Apache and Nginx find the file directly on disk via standard static file rules and serve it directly with 0 ms PHP overhead!
+* a width or height above 3000 px is lowered to 3000;
+* after each thumbnail response only the newest 40 variants of that image stay. Nothing is refused — a removed size is rendered again when a page needs it.
 
-* **bolt/core 6.0.1 – 6.1.x:** these versions save thumbnails to `public/thumbs/<w>_<h>_<q>_<fit>_<location>/` (e.g. `400_300_80_crop_files/`), a path no thumbnail URL points to. The web server never finds them, so **every `/thumbs/…` request still runs PHP** (with Glide's headers from section 1). No fix is coming in 6.x: bolt/core PRs #3828 and #3829 were closed unmerged, and the maintainers plan a new thumbnail route for Bolt 7 (bolt/core #3840). Thumbnails keep working, just through PHP; once a release fixes it, delete the unused `public/thumbs/*_files/` folders (locally and on the server). `scripts/verify.sh` detects the affected versions in `vendor/`, and the delivery check (section 4) shows where each thumbnail actually comes from.
+Measured on bolt/core 6.1.10 with 90 invented sizes of one image: 92 files without it, 40 with it, every request answered 200; `/thumbs/9000x9000/` took 1.8 s without it, 0.24 s with it. A site whose templates use more than 40 sizes of one image raises `$maxVariants` in `config/services.yaml` (the class comment shows how).
 
 ---
 
@@ -214,14 +208,14 @@ skills/bolt-asset-caching/scripts/verify.sh
 
 The script verifies:
 1. `config/packages/security.yaml` dev firewall contains `thumbs` (`^/(_(profiler|wdt)|css|images|js|thumbs)/`).
-2. `config/bolt/config.yaml` has `thumbnails.save_files: true`.
+2. `thumbnails.save_files` in `config/bolt/config.yaml` fits the installed bolt/core: `false` on 6.0.1 – 6.1.x (warning otherwise), `true` on a version that saves to the path of the URL.
 3. `public/.htaccess` has `mod_expires.c` with image expiration rules (fails without them); warns when JavaScript is listed only as `application/javascript` (without `text/javascript`) or when more than one `mod_expires` block exists.
 4. `docker/nginx/conf.d/default.conf` (if present) has `expires` and `try_files` for `/thumbs`.
-5. `vendor/bolt/core` saves thumbnails at the path of their URL; warns on bolt/core 6.0.1 – 6.1.x (Step 2).
+5. `src/ThumbnailGuardSubscriber.php` exists (warning): without it anybody can fill the disk with thumbnail sizes (Step 2).
 6. If a Symfony CLI server runs for the project: the `Cache-Control` of a generated thumbnail is `public`, not `private, max-age=0`.
-7. The end-to-end delivery check below, when `scripts/serve-apache.sh` is running for the project or `BOLT_DELIVERY_URL` points at a staging / production site (fails on any thumbnail or upload not served from disk with full cache headers). It does not use `BOLT_BASE_URL`, which is usually `symfony serve` (`bolt-audit` sets `BOLT_DELIVERY_URL` from its `--base-url` when Apache or Nginx answers there). The quick header check of one thumbnail before it runs against `BOLT_BASE_URL` when set and reachable, otherwise against the project's `symfony serve`.
+7. The end-to-end delivery check below, when `scripts/serve-apache.sh` is running for the project or `BOLT_DELIVERY_URL` points at a staging / production site (fails on any upload not served from disk with full cache headers, and on thumbnails too unless the installed bolt/core cannot do it — then they are a warning, and only a missing `max-age` fails). It does not use `BOLT_BASE_URL`, which is usually `symfony serve` (`bolt-audit` sets `BOLT_DELIVERY_URL` from its `--base-url` when Apache or Nginx answers there). The quick header check of one thumbnail before it runs against `BOLT_BASE_URL` when set and reachable, otherwise against the project's `symfony serve`.
 
-The configuration checks can all pass while every thumbnail still runs PHP (bolt/core 6.0.1 – 6.1.x, a read-only `public/thumbs/`, a web server rule that never looks on disk). Only the delivery check shows what the web server actually does.
+The configuration checks can all pass while every thumbnail still runs PHP (a read-only `public/thumbs/`, a web server rule that never looks on disk). Only the delivery check shows what the web server actually does.
 
 ### 2. End-to-End Delivery Check (`scripts/check-delivery.php`)
 Crawls the running site (`/sitemap.xml` and links), collects every image the pages reference — `/thumbs/…`, `/files/…`, theme images, `srcset`, CSS `url()`, icons, `og:image` — and requests each one three times:
@@ -253,7 +247,7 @@ thumbs      69       69        69        0         0    69       69       69    
 files       53        0        53        0         0    53       53       53    53
 ```
 
-On bolt/core 6.0.1 – 6.1.x the same site shows `2nd PHP 69`, no `ETag` / `Last-Modified` and no 304s for thumbnails. A freshly saved thumbnail can carry a weak ETag (`W/"…"`): Apache marks files changed within the last second as weak; 304s work the same.
+On bolt/core 6.0.1 – 6.1.x the same site shows `2nd PHP 69`, no `ETag` / `Last-Modified` and no 304s for thumbnails; pass `--thumbnails-by-php` to report that as the known upstream limit instead of a failure (`verify.sh` does it for these versions). A freshly saved thumbnail can carry a weak ETag (`W/"…"`): Apache marks files changed within the last second as weak; 304s work the same.
 
 ### 3. Manual HTTP Header Inspection
 Test live response headers using `curl -I`:
@@ -290,10 +284,10 @@ curl -I https://example.com/theme/mytheme/css/index.css?v=1.1
 - **Cause:** A custom EventSubscriber or Twig extension injected `RequestStack::getSession()` without checking `hasSession()`.
 - **Fix:** Never start sessions for asset routes or ensure session calls are guarded by `if ($request->hasSession())`.
 
-### Pitfall 2: Thumbnails Still Served by PHP Despite `save_files: true`
+### Pitfall 2: Thumbnails Are Served by PHP
 - **Symptom:** the delivery check reports thumbnails as `2nd PHP`; their responses have `Cache-Control: max-age=31536000, public` but no `ETag` / `Last-Modified`, and `public/thumbs/` fills with folders like `400_300_80_crop_files/`.
 - **Cause:** bolt/core 6.0.1 – 6.1.x save thumbnails to a path no thumbnail URL points to (Step 2).
-- **Fix:** none in the project — wait for a bolt/core release that fixes it (PRs #3828 / #3829 were closed unmerged; a new thumbnail route is planned for Bolt 7, bolt/core #3840), then delete the unused `public/thumbs/*_files/` folders. Until then thumbnails keep working through PHP, with Glide's year-long `Cache-Control`; list it as an expected warning in the site plan.
+- **Fix:** none in the project — wait for a bolt/core release that fixes it (PRs #3828 / #3829 were closed unmerged; a new thumbnail route is planned for Bolt 7, bolt/core #3840), then set `save_files: true`. Until then keep it `false` and delete the unused `public/thumbs/*_files/` folders; thumbnails keep working through PHP, with Glide's year-long `Cache-Control`.
 
 ### Pitfall 3: `public/thumbs/` Directory Permissions
 - **Symptom:** Bolt logs `Cannot dump file public/thumbs/... Permission denied`.
@@ -310,3 +304,8 @@ curl -I https://example.com/theme/mytheme/css/index.css?v=1.1
 - **Symptom:** an editor replaces `files/logo.png` with a new file under the same name; visitors keep seeing the old one.
 - **Cause:** uploads are cached for two months (`access plus 2 months`) and their URL did not change — unlike CSS and JS, they have no `?v=` version.
 - **Fix:** upload the new version under a new name (`logo-2026.png`) and pick it in the record. Thumbnails of the old file stay valid for the old URL only.
+
+### Pitfall 5: The Disk Fills Up With Thumbnails
+- **Symptom:** `var/cache/thumbnails/` (or `public/thumbs/`) holds hundreds of files per image, in sizes no template uses.
+- **Cause:** bots or a script request `/thumbs/<any size>/…`; Bolt renders and keeps every size.
+- **Fix:** `src/ThumbnailGuardSubscriber.php` (Step 2) and `save_files: false` on bolt/core 6.1.x, then once `bin/console cache:thumbs` (it empties `public/thumbs/`) and delete `var/cache/thumbnails/`.

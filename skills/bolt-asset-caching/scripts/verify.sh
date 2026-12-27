@@ -57,24 +57,38 @@ else
 fi
 
 # -------------------------------------------------------------
-# 2. Check config/bolt/config.yaml for save_files: true
+# 2. thumbnails.save_files: right only when bolt/core saves a thumbnail where its URL points
 # -------------------------------------------------------------
-echo -n "[2/5] Checking config/bolt/config.yaml for thumbnail disk caching... "
+echo -n "[2/5] Checking thumbnails.save_files for the installed bolt/core... "
 BOLT_CONFIG="config/bolt/config.yaml"
+CORE_CONTROLLER="vendor/bolt/core/src/Controller/ImageController.php"
+# 6.0.1 – 6.1.x save to public/thumbs/<w>_<h>_<q>_<fit>_<location>/, a path no thumbnail URL points to.
+# Upstream limit without a fix in 6.x (bolt/core PRs #3828 / #3829 closed; a new route is planned for Bolt 7, #3840).
+THUMBS_BY_PHP=""
+[ -f "$CORE_CONTROLLER" ] && grep -q "parameterPath()" "$CORE_CONTROLLER" && THUMBS_BY_PHP=1
 
 if [ ! -f "$BOLT_CONFIG" ]; then
     echo "FAILED"
     echo "  Error: $BOLT_CONFIG not found."
     FAILED=1
 else
-    SAVE_FILES=$(grep -E "^\s*save_files:\s*" "$BOLT_CONFIG" | awk '{print $2}' || true)
-
-    if [ "$SAVE_FILES" = "true" ]; then
-        echo "PASSED (thumbnails.save_files: true)"
+    SAVE_FILES=$(grep -E "^\s*save_files:\s*" "$BOLT_CONFIG" | awk '{print $2}' | head -n 1 || true)
+    if [ ! -f "$CORE_CONTROLLER" ]; then
+        echo "SKIPPED ($CORE_CONTROLLER not found — run composer install)"
+    elif [ -n "$THUMBS_BY_PHP" ] && [ "$SAVE_FILES" = "false" ]; then
+        echo "PASSED (false: this bolt/core cannot serve saved thumbnails, PHP answers them with a one-year max-age)"
+    elif [ -n "$THUMBS_BY_PHP" ]; then
+        echo "WARNING"
+        echo "  save_files: ${SAVE_FILES:-missing (the default is true)} — this bolt/core writes a second copy of every thumbnail to"
+        echo "  public/thumbs/<w>_<h>_<q>_<fit>_<location>/, a path no URL points to. Set it to false and delete"
+        echo "  public/thumbs/*_files/ (SKILL.md Step 2)."
+        WARNINGS=$((WARNINGS + 1))
+    elif [ "$SAVE_FILES" = "true" ]; then
+        echo "PASSED (true: saved thumbnails are served from disk)"
     else
         echo "FAILED"
-        echo "  Expected 'save_files: true' under thumbnails, got: '${SAVE_FILES:-missing}'"
-        echo "  Impact: Generated thumbnails are not saved to disk and must be re-rendered via PHP!"
+        echo "  Expected 'save_files: true' under thumbnails, got: '${SAVE_FILES:-missing}' — this bolt/core saves thumbnails"
+        echo "  where their URL points, so the web server could serve them without PHP."
         FAILED=1
     fi
 fi
@@ -141,23 +155,21 @@ else
 fi
 
 # -------------------------------------------------------------
-# 5. Check that bolt/core saves thumbnails where their URL points
+# 5. A limit on the thumbnail variants anonymous visitors can create
 # -------------------------------------------------------------
-echo -n "[5/5] Checking that bolt/core saves thumbnails at the path of their URL... "
-CORE_CONTROLLER="vendor/bolt/core/src/Controller/ImageController.php"
-
-if [ ! -f "$CORE_CONTROLLER" ]; then
-    echo "SKIPPED ($CORE_CONTROLLER not found — run composer install)"
-elif grep -q "parameterPath()" "$CORE_CONTROLLER"; then
-    CORE_VERSION=$(php -r '$l = json_decode((string) @file_get_contents("composer.lock"), true); foreach ($l["packages"] ?? [] as $p) { if ($p["name"] === "bolt/core") { echo $p["version"]; } }' 2>/dev/null || true)
-    echo "WARNING"
-    echo "  bolt/core ${CORE_VERSION:-<unknown version>} saves thumbnails to public/thumbs/<w>_<h>_<q>_<fit>_<location>/,"
-    echo "  a path no thumbnail URL points to: every /thumbs/ request still runs PHP despite save_files: true."
-    echo "  Upstream bug without a fix in 6.x (bolt/core PRs #3828 / #3829 closed; new thumbnail route planned for"
-    echo "  Bolt 7, bolt/core #3840) — list it as an expected warning; delete public/thumbs/*_files/ once fixed."
-    WARNINGS=$((WARNINGS + 1))
+echo -n "[5/5] Checking the limit on thumbnail variants... "
+if [ -f "src/ThumbnailGuardSubscriber.php" ]; then
+    if php -l src/ThumbnailGuardSubscriber.php > /dev/null 2>&1; then
+        echo "PASSED (src/ThumbnailGuardSubscriber.php)"
+    else
+        echo "FAILED (PHP syntax error in src/ThumbnailGuardSubscriber.php)"
+        FAILED=1
+    fi
 else
-    echo "PASSED"
+    echo "WARNING"
+    echo "  Bolt keeps every size anybody requests (/thumbs/1x1/…, /thumbs/1x2/…) in var/cache/thumbnails/: a script can"
+    echo "  fill the disk without logging in. Copy examples/ThumbnailGuardSubscriber.php to src/ (SKILL.md Step 2)."
+    WARNINGS=$((WARNINGS + 1))
 fi
 
 # -------------------------------------------------------------
@@ -222,6 +234,7 @@ if [ -n "$DELIVERY_URL" ]; then
     DELIVERY_ARGS=(--base-url="$DELIVERY_URL")
     [ "${DELIVERY_URL%/}" = "$SERVE_APACHE_URL" ] \
         && DELIVERY_ARGS+=(--fpm-log="var/serve-apache/logs/php-fpm-access.log")
+    [ -n "$THUMBS_BY_PHP" ] && DELIVERY_ARGS+=(--thumbnails-by-php)
     SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
     if DELIVERY_OUTPUT=$(php "$SCRIPT_DIR/check-delivery.php" "${DELIVERY_ARGS[@]}" 2>&1); then
         echo "$DELIVERY_OUTPUT" | sed 's/^/  /'

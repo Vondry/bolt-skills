@@ -68,6 +68,7 @@ bolt-menu	templates/components/nav/item.twig	{theme}/components/nav/item.twig	de
 bolt-menu	templates/components/nav/dropdown.twig	{theme}/components/nav/dropdown.twig	design
 bolt-menu	templates/components/brand/logo.twig	{theme}/components/brand/logo.twig	design
 bolt-menu	menu_landing.yaml	config/bolt/menu.yaml	variant
+bolt-asset-caching	ThumbnailGuardSubscriber.php	src/ThumbnailGuardSubscriber.php	logic
 bolt-runtime-extensions	LocaleLinkExtension.php	src/LocaleLinkExtension.php	logic
 bolt-runtime-extensions	LocaleGuardSubscriber.php	src/LocaleGuardSubscriber.php	logic
 bolt-runtime-extensions	ImageDimensionsExtension.php	src/ImageDimensionsExtension.php	logic

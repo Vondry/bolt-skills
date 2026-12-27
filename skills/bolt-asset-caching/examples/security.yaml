@@ -19,4 +19,7 @@ security:
       user_checker: Bolt\Security\UserChecker
       switch_user: { role: CAN_SWITCH_USER }
       entry_point: Bolt\Security\AuthenticationEntryPointRedirector
-      login_throttling: ~
+      # 5 per 15 minutes, not Bolt's 5 per minute (bolt-security-hardening Step 3a)
+      login_throttling:
+        max_attempts: 5
+        interval: '15 minutes'
