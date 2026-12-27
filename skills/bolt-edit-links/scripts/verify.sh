@@ -51,7 +51,8 @@ while IFS= read -r line; do
         FAIL) fail "$message" ;;
         *) [ -n "$line" ] && echo "  $line" ;;
     esac
-done < <(php "$SCRIPT_DIR/edit-links.php" check "$BASE_DIR" 2>&1)
+# A checker that dies prints no FAIL line: without this, a crash would count as a pass.
+done < <(php "$SCRIPT_DIR/edit-links.php" check "$BASE_DIR" 2>&1 || { s=$?; [ "$s" -le 1 ] || echo "FAIL edit-links.php stopped with exit status $s — what follows its last line above was not checked."; })
 
 echo ""
 echo "=========================================================="
