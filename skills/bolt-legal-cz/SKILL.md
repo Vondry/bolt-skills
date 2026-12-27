@@ -148,7 +148,7 @@ php $SKILLS/bolt-legal-cz/scripts/check-site.php --url=https://www.example.cz --
 #   --pages=15                             homepage + legal links + sitemap URLs to read
 ```
 
-It reads the homepage, its legal links (contact, terms, complaints, privacy …) and sitemap URLs, and reports: IČO on every page with a valid check digit (ID-03, ID-05), other IČOs outside legal documents (ID-09), name and seat next to it (against ARES with `--ares`), register entry for the operator type and the Commercial Register file number (ID-04), DIČ of VAT payers (ID-07), the privacy policy link (GDPR-01), leftovers of the closed EU ODR platform (SP-02), the ADR body with its web address (SP-01), complaints information (SP-03), prices only "bez DPH" (SP-04), discounts (SP-05, manual), reviews without a verification statement (SP-06, also by `review` / `testimonial` markup and schema.org), a non-Czech homepage (SP-07), and for online contracts the terms, withdrawal information and the „Odstoupit od smlouvy“ control (EC). It exits 1 when anything failed.
+It reads the homepage, its legal links (contact, terms, complaints, privacy …) and sitemap URLs, and reports: IČO on every page with a valid check digit (ID-03, ID-05), other IČOs outside legal documents (ID-09), name and seat next to it (against ARES with `--ares`), register entry for the operator type and the Commercial Register file number (ID-04), DIČ of VAT payers (ID-07), the privacy policy link (GDPR-01), leftovers of the closed EU ODR platform (SP-02), the ADR body with its web address (SP-01), complaints information (SP-03), prices only "bez DPH" (SP-04), discounts (SP-05, manual), reviews without a verification statement (SP-06, also by `review` / `testimonial` markup and schema.org), a non-Czech homepage (SP-07), and for online contracts the terms, withdrawal information and the „Odstoupit od smlouvy“ control (EC) — which has to lead to a page that answers 200 and holds a withdrawal form: the footer link alone proves nothing. It exits 1 when anything failed.
 
 The checks read rendered HTML; a site that builds its footer with JavaScript only shows nothing to them — which is also what many crawlers see.
 
@@ -169,7 +169,7 @@ bash $SKILLS/bolt-legal-cz/scripts/verify.sh --ares           # sign-off: placeh
 | 4 | No IČO typed into templates; no EU ODR link in templates, catalogs or config |
 | 5 | Every review / testimonial template includes `_reviews-notice.twig` |
 | 6 | Every `legal.*` unit in every catalog (Czech mandatory) |
-| 7 | Live (`BOLT_BASE_URL`): `check-site.php` with the profile from `theme.yaml` |
+| 7 | Live (`BOLT_BASE_URL`): `check-site.php` with the profile from `theme.yaml` — for online contracts it follows „Odstoupit od smlouvy“ to its form |
 
 What a script cannot judge — the content of the terms, whether discounts state the right 30-day price, the checkout button, the confirmation e-mail, accessibility of a non-microenterprise shop — is the manual list printed at the end and the *Akceptační checklist* in the requirements.
 
@@ -184,6 +184,7 @@ What a script cannot judge — the content of the terms, whether discounts state
 - **A template's sample IČO.** Themes bought or copied from another site often keep the previous operator's IČO in a template — `verify.sh` step 4 and `check-site.php` (other IČO) find it.
 - **"Neplátce DPH" is optional, "DIČ" is not on the list of § 435** — but a VAT payer shows it anyway (ID-07).
 - **The EU ODR link** that many terms templates still contain is now misleading (SP-02) — remove it from the terms page in the database too; `verify.sh` sees only templates, `check-site.php` sees the rendered page.
+- **A withdrawal link without a withdrawal page.** Setting `withdrawal_url` makes the footer print „Odstoupit od smlouvy“, whether or not the page exists. `verify.sh` step 2 sees only that the key is filled; the live check (step 7, `check-site.php`) follows the link and fails when it answers 404 or has no form. Run it with `BOLT_BASE_URL` before the sign-off, and send one withdrawal through the form: the confirmation e-mail is not checked.
 - **ADR only as a link** ("Česká obchodní inspekce" linked, no address visible): print the address (SP-01).
 - **Testimonials count as reviews.** Client quotes on a service site are consumer reviews for § 5a ZOS (SP-06).
 - **`theme.yaml` is cached.** Clear Bolt's cache after changing `contact:` or `legal:`.

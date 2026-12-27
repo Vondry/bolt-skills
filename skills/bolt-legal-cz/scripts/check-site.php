@@ -340,9 +340,65 @@ if ($online) {
     };
     $ecMessage($pagesMatching('~obchodní\w*\s+podmínk~iu') !== [], 'terms and conditions (EC-01, EC-02)');
     $ecMessage($pagesMatching('~odstoupen\w*\s+od\s+smlouv~iu') !== [], 'information on the 14-day withdrawal right and the model form (EC-04)');
-    $button = $pagesMatching('~>\s*Odstoupit\s+od\s+smlouvy\s*<~iu', true) !== [];
-    $ecMessage($button, '„Odstoupit od smlouvy“ button or link (EC-05, § 1830a OZ' . ($options['today'] < '2027-01-01' ? ', mandatory from 1. 1. 2027)' : ')'), $options['today'] >= '2027-01-01');
-    echo "INFO: check by hand in the checkout: „Objednávka zavazující k platbě“ button (EC-03), price recap with VAT and delivery (EC-01), withdrawal confirmation e-mail (EC-05).\n";
+
+    // EC-05: the control has to lead to a working form. Its presence proves nothing: the footer partial
+    // prints the link for whatever withdrawal_url says, also for a page nobody has created.
+    $mandatory = $options['today'] >= '2027-01-01';
+    $need = static function (string $message) use ($mandatory, $fail, $warn): void {
+        $mandatory ? $fail("$message (EC-05, § 1830a OZ)") : $warn("$message (EC-05, § 1830a OZ, mandatory from 1. 1. 2027)");
+    };
+    $targets = [];
+    $byMail = false;
+    foreach ($pages as $url => $page) {
+        preg_match_all('~<(a|button)\b([^>]*)>(.*?)</\1>~is', $page['html'], $controls, PREG_SET_ORDER);
+        foreach ($controls as [, $tag, $attributes, $label]) {
+            $label = html_entity_decode(strip_tags($label), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            if (! preg_match('~\bodstoupit\s+od\s+smlouvy\b~iu', (string) preg_replace('/[\s\x{00A0}]+/u', ' ', $label))) {
+                continue;
+            }
+            $href = strtolower($tag) === 'a' && preg_match('~\bhref\s*=\s*["\']([^"\']*)["\']~i', $attributes, $match)
+                ? trim(html_entity_decode($match[1])) : '';
+            if (preg_match('~^(mailto|tel):~i', $href)) {
+                $byMail = true;
+                continue;
+            }
+            // A button, "#form" or a script handler: the form is on this page (or in a dialog of it).
+            $href = preg_match('~^javascript:~i', $href) ? '' : (string) preg_replace('/#.*$/s', '', $href);
+            $targets[$href === '' ? $url : legal_absolute_url($href, $url)] = true;
+        }
+    }
+    // The withdrawal form asks for an e-mail address for the confirmation and for the contract. A newsletter
+    // or search form in the footer has a single field and must not count.
+    $withdrawalForm = static function (string $html): bool {
+        preg_match_all('~<form\b.*?</form>~is', $html, $forms);
+        foreach ($forms[0] as $form) {
+            $email = preg_match('~<input\b[^>]*\b(type\s*=\s*["\']?email|name\s*=\s*["\'][^"\']*mail)~i', $form) === 1;
+            $fields = preg_match_all('~<textarea\b|<select\b|<input\b(?![^>]*\btype\s*=\s*["\']?(?:hidden|submit|button|image|reset|checkbox|radio|search)\b)~i', $form);
+            if ($email && ($fields >= 2 || preg_match('~odstoup~iu', $form) === 1)) {
+                return true;
+            }
+        }
+
+        return false;
+    };
+    if ($targets === []) {
+        $need($byMail ? '„Odstoupit od smlouvy“ only opens an e-mail — the law asks for a form on the website' : 'missing: „Odstoupit od smlouvy“ button or link');
+    }
+    foreach (array_keys($targets) as $target) {
+        [$targetStatus, $targetHtml] = isset($pages[$target]) ? [200, $pages[$target]['html']] : legal_http_get($target);
+        $where = $path($target);
+        if ($targetStatus !== 200) {
+            $fail("„Odstoupit od smlouvy“ leads to $where, which answers " . ($targetStatus === 0 ? 'nothing' : "HTTP $targetStatus") . ' (EC-05, § 1830a OZ)');
+        } elseif (! $withdrawalForm($targetHtml)) {
+            $need("„Odstoupit od smlouvy“ leads to $where, which has no withdrawal form in its HTML (name, contract, e-mail for the confirmation) — check by hand when JavaScript renders it or the customer signs in first");
+        } else {
+            $ok("„Odstoupit od smlouvy“ leads to a form on $where (EC-05, § 1830a OZ)");
+            if (! preg_match('~potvrdit\s+odstoupení~iu', html_entity_decode($targetHtml, ENT_QUOTES | ENT_HTML5, 'UTF-8'))) {
+                $warn("no „Potvrdit odstoupení od smlouvy“ button on $where — fine when a second step or other unambiguous wording has it, check by hand (EC-05)");
+            }
+        }
+    }
+    echo "INFO: check by hand in the checkout: „Objednávka zavazující k platbě“ button (EC-03), price recap with VAT and delivery (EC-01), the e-mail that confirms a withdrawal with its content, date and time (EC-05).\n";
 }
 
 echo "SUMMARY: $failed failure(s), $warnings warning(s)\n";
