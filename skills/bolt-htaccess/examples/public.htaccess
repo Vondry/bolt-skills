@@ -44,12 +44,16 @@ AddDefaultCharset UTF-8
 
     # Uploads and thumbnails never run scripts — not even an HTML or SVG file opened directly
     # (the sandbox gives it no origin and no scripts). PDFs are left out: Chrome refuses to show a
-    # PDF under a sandbox policy. THE_REQUEST (the request line, unchanged by internal rewrites)
-    # also covers thumbnails Bolt renders through index.php — for an SVG that is the uploaded file
-    # itself, scripts included.
-    <If "(%{REQUEST_FILENAME} =~ m#/public/(files|thumbs)/# || %{THE_REQUEST} =~ m#^\S+\s(/public)?/thumbs/#) && %{REQUEST_FILENAME} !~ m#\.pdf$#i && %{THE_REQUEST} !~ m#\.pdf[?\s]#i">
+    # PDF under a sandbox policy. Test the file on disk, never the request line: THE_REQUEST holds
+    # the query string and the raw percent-encoding, so anyone could switch the policy off with
+    # /files/x.svg?a=.pdf or /%74humbs/….
+    <If "%{REQUEST_FILENAME} =~ m#/public/(files|thumbs)/# && %{REQUEST_FILENAME} !~ m#\.pdf$#i">
         Header always set Content-Security-Policy "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; sandbox"
     </If>
+    # Thumbnails Bolt renders through index.php — for an SVG that is the uploaded file itself,
+    # scripts included. The mod_rewrite block below marks them (BOLT_THUMB) from the decoded path;
+    # Apache prefixes the variable with REDIRECT_ on the way to the front controller.
+    Header always set Content-Security-Policy "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; sandbox" env=REDIRECT_BOLT_THUMB
 </IfModule>
 
 # Static file caching — the ONE mod_expires block of this file (bolt-htaccess + bolt-asset-caching).
@@ -141,6 +145,10 @@ AddDefaultCharset UTF-8
     # Bolt below, which generates it.
     RewriteCond $0 !\.(avif|gif|ico|jpe?g|png|svg|tiff?|webp|pdf|txt|docx?|xlsx?|pptx?|epub|zip|tgz|mp3|ogg|wav|m4a|mp4|m4v|ogv|webm|wmv|avi)$ [NC]
     RewriteRule ^(files|thumbs)/.* - [F,L]
+
+    # Mark thumbnails for the sandbox policy above: a missing one is answered by index.php, where
+    # neither the file name nor the request line identifies it reliably.
+    RewriteRule ^thumbs/ - [E=BOLT_THUMB:1]
 
     # Determine the RewriteBase automatically and set it as environment variable.
     # If you are using Apache aliases to do mass virtual hosting or installed the
