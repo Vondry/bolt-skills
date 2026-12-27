@@ -392,6 +392,10 @@ if (is_file('public/.htaccess')) {
     if (! str_contains($htaccess, 'Strict-Transport-Security')) {
         out('WARN', 'public/.htaccess sends no Strict-Transport-Security header — see bolt-htaccess (security headers).');
     }
+    // <If "%{REQUEST_URI} =~ m#^(/public)?…/bolt#"> never matches behind /domains/<domain>/: the admin stays open.
+    if (preg_match('~<If[^>]*REQUEST_URI[^>]*bolt[^>]*>(?:(?!</If>).)*Require\s+(?:all|ip|host)~is', (string) preg_replace('/^\s*#.*$/m', '', $htaccess)) === 1) {
+        out('WARN', 'public/.htaccess restricts the admin by an <If> on REQUEST_URI — on a host that serves the domain from a subfolder it never matches and /bolt stays open to everyone. Use the RewriteRule of SKILL.md Step 9, and check from another network.');
+    }
     if (! str_contains($htaccess, 'sandbox')) {
         out('WARN', 'public/.htaccess does not sandbox uploads in files/ — see bolt-htaccess (security headers).');
     }
