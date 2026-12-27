@@ -766,7 +766,10 @@ function checkHeaders(string $path, string $html, array $headers, bool $https): 
                 $problems[] = "CSP lacks $directive";
             }
         }
-        if (str_contains($policy, 'unsafe-inline') || str_contains($policy, 'unsafe-eval')) {
+        // In a debug kernel Symfony's toolbar adds 'unsafe-inline' next to its own nonces; a browser that
+        // knows nonces ignores it. Without debug nothing may.
+        $toolbar = isset($headers['x-debug-token']);
+        if ((str_contains($policy, 'unsafe-inline') && ! $toolbar) || str_contains($policy, 'unsafe-eval')) {
             $problems[] = "CSP allows 'unsafe-inline' or 'unsafe-eval'";
         }
         if (! preg_match('/<style nonce="([^"]+)"/', $html, $m) || ! str_contains($policy, "'nonce-{$m[1]}'")) {
