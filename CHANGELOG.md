@@ -7,6 +7,7 @@ All notable changes to `tomvondracek/bolt-skills`. Versions follow [Semantic Ver
 ### Fixed
 - `bolt-runtime-extensions`: `LocaleGuardSubscriber` made public responses private. It looked into the session on every page; Symfony counts that as using it and answers `Cache-Control: private`, so a visitor with a session cookie got no shared caching of a JSON file or the sitemap. It leaves the session alone now when the response is `public` and the URL has no locale. `verify.sh` step 2 fails on the version of 1.26.0.
 - `bolt-asset-caching`: `ThumbnailGuardSubscriber` lowers a side above 3000 px without a word, also when a template asks for it — tall gallery images (`height=6400, fit='max'`) came out smaller after the migration to 1.26.0. `verify.sh` step 5 compares the sizes in the templates with the guard's `$maxSize` and warns; SKILL.md shows how to raise it.
+- `bolt-tailwind-theme`: the focus ring check assumed the accent colour, so it warned about themes whose dark zones set a ring of their own through a utility, a plain colour or another custom property. It reads the theme's `:focus-visible` rule and every value its property gets. `tests/contrast.php` covers it.
 
 ### Migrating a project
 - Copy `skills/bolt-runtime-extensions/examples/LocaleGuardSubscriber.php` over `src/LocaleGuardSubscriber.php`, then `php bin/console cache:clear`.

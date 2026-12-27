@@ -219,5 +219,5 @@ The script checks:
 3. The `@theme` block, `--spacing-header` and the accent colours.
 4. The anchor offset (`scroll-margin-top`).
 5. The recurring utilities (`@utility wrapper`, `@utility btn`, `.cms-redactor`).
-6. The contrast of the colour tokens (`scripts/check-contrast.php`): text inks and button labels below 4.5:1 fail; the accent as link text, focus rings and field borders below their minimum warn. Reads hex, `rgb()` and `oklch()`.
+6. The contrast of the colour tokens (`scripts/check-contrast.php`): text inks and button labels below 4.5:1 fail; the accent as link text, focus rings and field borders below their minimum warn. The ring is read from the theme's own `:focus-visible` rule and every value its custom property gets, whatever its name. Reads hex, `rgb()` and `oklch()`.
 7. The theme compiles with `@tailwindcss/cli` — into a temporary file, so the check never changes `css/index.css` — and the output defines `--color-accent` as a CSS variable (the helper pages read it).

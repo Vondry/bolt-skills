@@ -53,6 +53,9 @@ jobs:
         if: matrix.php == '8.5'
         run: bash tests/skill-docs.sh
 
+      - name: Focus ring check
+        run: php tests/contrast.php
+
   # The skills on a stock Bolt project: everything scaffolded together has to boot, render and pass.
   stock-project:
     runs-on: ubuntu-24.04

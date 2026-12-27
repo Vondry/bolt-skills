@@ -76,10 +76,6 @@ $pairs = [
     ['accent', ['canvas', 'surface', 'accent-soft'], 4.5, 'WARN', 'link and badge text'],
     ['ink-3', ['canvas'], 3.0, 'WARN', 'border of form fields'],
 ];
-// The focus ring: the accent on light surfaces; on the night zone the ring colour the zone sets.
-$zoneRing = preg_match('/bg-night[^{}]*\{[^{}]*--focus-ring\s*:\s*var\(\s*--color-([a-z0-9-]+)/i', $css, $match) === 1 ? $match[1] : 'accent';
-$pairs[] = ['accent', ['canvas', 'surface'], 3.0, 'WARN', 'focus ring'];
-$pairs[] = [$zoneRing, $night, 3.0, 'WARN', 'focus ring'];
 
 $checked = 0;
 $problems = 0;
@@ -99,12 +95,41 @@ foreach ($pairs as [$foreground, $backgrounds, $minimum, $level, $use]) {
         $ratio = (max($a, $b) + 0.05) / (min($a, $b) + 0.05);
         if ($ratio < $minimum) {
             ++$problems;
-            $hint = $use === 'focus ring' && in_array($background, $night, true) && $zoneRing === 'accent'
-                ? ' — let the dark zone set its own ring: the two --focus-ring rules of examples/index.css' : '';
-            printf("%s --color-%s on --color-%s (%s) is %.2f:1, WCAG AA needs %.1f:1%s\n", $level, $foreground, $background, $use, floor($ratio * 100) / 100, $minimum, $hint);
+            printf("%s --color-%s on --color-%s (%s) is %.2f:1, WCAG AA needs %.1f:1\n", $level, $foreground, $background, $use, floor($ratio * 100) / 100, $minimum);
         }
     }
 }
+// The focus ring: every colour the theme's own :focus-visible rule can draw. The rule names a custom property
+// (--focus-ring in the examples) that a dark zone sets again, under whatever class. The CSS does not say which zone
+// an element sits in, so each ground needs one of these colours to be visible on it.
+$ringCss = (string) preg_replace('/@media[^{}]*prefers-color-scheme\s*:\s*dark[^{}]*(\{(?:[^{}]++|(?1))*\})/i', '', $css);
+$rings = ['var(--color-accent)'];
+$ringName = '--color-accent';
+if (preg_match('/(?:^|[{};])\s*\*?:focus-visible\s*\{[^{}]*outline(?:-color)?\s*:\s*([^;{}]+)/i', $ringCss, $match) === 1) {
+    if (preg_match('/var\(\s*(--[a-z0-9-]+)\s*(?:,\s*(.+))?\)/i', $match[1], $variable) === 1) {
+        preg_match_all('/' . preg_quote($variable[1], '/') . '\s*:\s*([^;{}]+)(?=[;}])/i', $ringCss, $definitions);
+        $ringName = $variable[1];
+        $rings = array_map('trim', [...$definitions[1], ...(isset($variable[2]) ? [$variable[2]] : [])]);
+    } elseif (preg_match('/#[0-9a-f]{3,6}\b|(?:rgb|oklch)\([^)]*\)|\b(?:white|black)\b/i', $match[1], $colour) === 1) {
+        $ringName = $colour[0];
+        $rings = [$ringName];
+    }
+}
+$ringLuminances = array_filter(array_map(static fn (string $ring): ?float => luminance($ring, $tokens), $rings), is_float(...));
+foreach (['canvas', 'surface', ...$night] as $background) {
+    $b = isset($tokens["--color-{$background}"]) ? luminance($tokens["--color-{$background}"], $tokens) : null;
+    if ($b === null || $ringLuminances === []) {
+        continue;
+    }
+    ++$checked;
+    $ratio = max(array_map(static fn (float $a): float => (max($a, $b) + 0.05) / (min($a, $b) + 0.05), $ringLuminances));
+    if ($ratio < 3.0) {
+        ++$problems;
+        $hint = in_array($background, $night, true) ? ' — let the dark zone set its own ring: the two --focus-ring rules of examples/index.css' : '';
+        printf("WARN focus ring (%s) on --color-%s is %.2f:1, WCAG AA needs 3.0:1%s\n", $ringName, $background, floor($ratio * 100) / 100, $hint);
+    }
+}
+
 if ($unread !== []) {
     echo 'WARN not checked, colour notation not supported (hex, rgb() and oklch() are): --color-' . implode(', --color-', array_keys($unread)) . "\n";
 }
