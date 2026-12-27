@@ -410,7 +410,7 @@ fi
 #     field used as a URL needs a scheme check.
 # -------------------------------------------------------------
 echo -n "[14/15] Checking record values printed into attributes... "
-ATTR_ISSUES=$(php "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/check-attribute-values.php" "$THEME_DIR" config/bolt/contenttypes.yaml 2>&1 || true)
+ATTR_ISSUES=$(php "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/check-attribute-values.php" "$THEME_DIR" config/bolt/contenttypes.yaml 2>&1 || { s=$?; [ "$s" -le 1 ] || printf '\nFAIL check-attribute-values.php stopped with exit status %s — the templates were not checked\n' "$s"; })
 ATTR_FAILS=$(echo "$ATTR_ISSUES" | grep -c '^FAIL' || true)
 ATTR_WARNS=$(echo "$ATTR_ISSUES" | grep -c '^WARN' || true)
 if [ "$ATTR_FAILS" -gt 0 ]; then
@@ -444,7 +444,11 @@ AUTO_ADD=$(php -r '
     }' 2>/dev/null)
 STALE_UNITS=""
 if [ -d translations ] && [ -f "$SKILLS_ROOT/scripts/clean-xliff.php" ]; then
-    STALE_UNITS=$(php "$SKILLS_ROOT/scripts/clean-xliff.php" --dry-run translations 2>&1 | grep '^would remove' || true)
+    CLEAN_STATUS=0
+    CLEAN_OUTPUT=$(php "$SKILLS_ROOT/scripts/clean-xliff.php" --dry-run translations 2>&1) || CLEAN_STATUS=$?
+    STALE_UNITS=$(echo "$CLEAN_OUTPUT" | grep '^would remove' || true)
+    # 0: nothing to remove, 1: units listed. Anything else: the script died and checked nothing.
+    [ "$CLEAN_STATUS" -le 1 ] || STALE_UNITS="clean-xliff.php stopped with exit status $CLEAN_STATUS — the catalogs were not checked"
 fi
 if [ "$AUTO_ADD" = "true" ]; then
     echo "FAILED"
