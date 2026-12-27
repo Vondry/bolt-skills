@@ -63,10 +63,12 @@ catalog into `messages.<code>.xlf` and translate the targets.
 ```
 
 It reads `location:` from `theme.yaml` through `config`, so it also works when included with `only`.
+Until the map is drawn, and whenever it cannot be (no WebGL, the tile server down, a blocked script), the
+box shows the address: `contact.address` of `theme.yaml`, or the `address` parameter.
 For a site with several places, pass them from the page or container:
 
 ```twig
-{{ include('components/ui/map.twig', { latitude: branch.lat, longitude: branch.lng, zoom: 16 }) }}
+{{ include('components/ui/map.twig', { latitude: branch.lat, longitude: branch.lng, address: branch.address, zoom: 16 }) }}
 ```
 
 Remove the old Google Maps or Mapy.com embed and its `partials/_consent-embed.twig` include. A map
@@ -127,7 +129,9 @@ Then open the page in a private window and confirm what only a browser can:
    site and `tiles.openfreemap.org`.
 3. Other pages do not request `js/map.js` or `js/maplibre/`.
 4. On the second locale, zoom out: place names change (Vídeň / Vienna) and so do the button tooltips.
-5. Switch the system between light and dark (or emulate it in DevTools → Rendering): the map follows
+5. Block `tiles.openfreemap.org` in DevTools (Network → Block request URL) and reload: the box shows the
+   address instead of the map.
+6. Switch the system between light and dark (or emulate it in DevTools → Rendering): the map follows
    and the pin keeps its colour, whatever the site's own theme does.
 
 ## Common Pitfalls
