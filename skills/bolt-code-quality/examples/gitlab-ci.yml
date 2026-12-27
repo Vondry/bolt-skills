@@ -2,7 +2,7 @@
 #
 # Linting is defined via the composer scripts in composer.json:
 #   composer lint     -> vendor/bin/ecs check       (Easy Coding Standard)
-#   composer phpstan  -> vendor/bin/phpstan analyse  (level max on src/)
+#   composer phpstan  -> vendor/bin/phpstan analyse  (level max, paths in phpstan.dist.neon)
 
 stages:
   - lint
