@@ -160,11 +160,14 @@ if ($locale === $defaultLocale) {
     out('WARN', "source catalog {$source} not found — parity not checked");
 } elseif ($targetKeys !== null) {
     $sourceKeys = catalogKeys($source) ?? [];
-    $absent = array_values(array_diff($sourceKeys, $targetKeys));
+    // Texts of Bolt itself that the project only had to add for its own language: Bolt ships them for this one.
+    $core = "vendor/bolt/core/translations/messages.{$locale}.xlf";
+    $coreKeys = is_file($core) ? (catalogKeys($core) ?? []) : [];
+    $absent = array_values(array_diff($sourceKeys, $targetKeys, $coreKeys));
     $extra = array_values(array_diff($targetKeys, $sourceKeys));
     $absent === []
-        ? out('PASS', "every key of {$source} is in {$target}")
-        : out('FAIL', count($absent) . " key(s) of {$source} missing in {$target} (they render as the raw key): " . implode(', ', array_slice($absent, 0, 15)) . (count($absent) > 15 ? ', …' : ''));
+        ? out('PASS', "every key of {$source} is in {$target} or in Bolt's own catalog")
+        : out('FAIL', count($absent) . " key(s) of {$source} missing in {$target} (they render as the raw key or in the fallback language): " . implode(', ', array_slice($absent, 0, 15)) . (count($absent) > 15 ? ', …' : ''));
     if ($extra !== []) {
         out('WARN', count($extra) . " key(s) only in {$target}: " . implode(', ', array_slice($extra, 0, 15)) . (count($extra) > 15 ? ', …' : ''));
     }
